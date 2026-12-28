@@ -63,41 +63,36 @@ def external(tmp):
     reject_copy = subprocess.run(copy, cwd=ROOT, capture_output=True)
     if not reject_copy.returncode:
         raise RuntimeError("Existing port overwritten")
-    (project / "main.c").write_text('#include "modbus_slave.h"\nint main(void) { return modbus_slave_init(RTU, 115200, NONE, 1); }\n')
-    cmake = f"""cmake_minimum_required(VERSION 3.20)
-project(application C)
-add_executable(firmware main.c)
-target_include_directories(firmware PRIVATE "{board}/Drivers/CMSIS/Device" "{board}/Drivers/CMSIS/Include")
-target_compile_options(firmware PRIVATE -mcpu=cortex-m4 -mthumb -Wall -Werror)
-target_link_options(firmware PRIVATE -mcpu=cortex-m4 -mthumb --specs=nosys.specs -nostartfiles -Wl,-e,main)
-"""
-    (project / "CMakeLists.txt").write_text(cmake + (ROOT / "snippets/link.inc").read_text())
-    toolchain = f"-DCMAKE_TOOLCHAIN_FILE={EXAMPLES}/config/STM32/Toolchain-arm-gcc.cmake"
-    out = tmp / "external-build"
-    status = command("cmake", "-S", project, "-B", out, "-G", "Ninja", toolchain)
-    if "MODBUS_SLAVE_TX_MODE = IRQ" not in status or "MODBUS_SLAVE_DE_MODE = SW" not in status:
-        raise RuntimeError(status)
-    command("cmake", "--build", out)
-    symbols = command("arm-none-eabi-nm", out / "firmware")
-    if "get_slave_RTU_driver_interface" not in symbols or "modbus_master_init" in symbols:
-        raise RuntimeError("Wrong external application role")
-    # The static library also accepts manifests from the parent CMake project.
+    shutil.copytree(board / "Drivers/CMSIS", project / "Drivers/CMSIS")
+    command(*[arg.replace("SLAVE", "MASTER").replace("modbus_slave", "modbus_master") for arg in copy])
+    snippet = (ROOT / "snippets/link.inc").read_text()
     cmake_file = project / "CMakeLists.txt"
-    direct = cmake_file.read_text()
-    cmake_file.write_text(cmake + """
-set(MODBUS_ROLE SLAVE CACHE STRING "Library role")
-set(MODBUS_SLAVE_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_slave")
-add_subdirectory(lib/modbus)
-target_include_directories(modbus_lib PRIVATE $<TARGET_PROPERTY:firmware,INCLUDE_DIRECTORIES>)
-target_compile_options(modbus_lib PRIVATE -mcpu=cortex-m4 -mthumb)
-target_link_libraries(firmware PRIVATE modbus_lib)
-""")
-    static = tmp / "static-build"
-    command("cmake", "-S", project, "-B", static, "-G", "Ninja", toolchain)
-    command("cmake", "--build", static)
-    if "get_slave_RTU_driver_interface" not in command("arm-none-eabi-nm", static / "firmware"):
-        raise RuntimeError("Missing static driver")
-    cmake_file.write_text(direct)
+    toolchain = f"-DCMAKE_TOOLCHAIN_FILE={EXAMPLES}/config/STM32/Toolchain-arm-gcc.cmake"
+    for role in ("MASTER", "BRIDGE", "SLAVE"):
+        source = '#include "modbus_master.h"\n#include "modbus_slave.h"\nint main(void) { return 0'
+        cmake = snippet.replace("MODBUS_ROLE SLAVE", "MODBUS_ROLE " + role)
+        if role != "SLAVE":
+            source += " + modbus_master_init(RTU, 115200, NONE)"
+            slave = next(line for line in snippet.splitlines() if line.startswith("set(MODBUS_SLAVE_DRIVER_DIR"))
+            master = slave.replace("SLAVE", "MASTER").replace("slave", "master")
+            cmake = cmake.replace(slave, master if role == "MASTER" else master + "\n" + slave)
+        if role != "MASTER":
+            source += " + modbus_slave_init(RTU, 115200, NONE, 1)"
+        if role == "SLAVE":
+            shutil.copyfile(ROOT / "snippets/link_main.inc", project / "main.c")
+        else:
+            (project / "main.c").write_text(source + "; }\n")
+        cmake_file.write_text(cmake)
+        out = tmp / ("external-" + role)
+        status = command("cmake", "-S", project, "-B", out, "-G", "Ninja", toolchain)
+        command("cmake", "--build", out)
+        symbols = command("arm-none-eabi-nm", out / "firmware")
+        for r in ("MASTER", "SLAVE"):
+            active = role in (r, "BRIDGE")
+            if (f" T get_{r.lower()}_RTU_driver_interface" in symbols) != active:
+                raise RuntimeError(f"Wrong external application role: {role}")
+            if active and (f"MODBUS_{r}_TX_MODE = IRQ" not in status or f"MODBUS_{r}_DE_MODE = SW" not in status):
+                raise RuntimeError(status)
     manifest = port / "driver.cmake"
     original = manifest.read_text()
     for change, error in [

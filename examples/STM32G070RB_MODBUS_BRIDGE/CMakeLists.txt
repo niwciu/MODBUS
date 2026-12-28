@@ -18,7 +18,7 @@ set(CMAKE_TOOLCHAIN_FILE ../config/STM32/Toolchain-arm-gcc.cmake)
 project(STM32G070RB_MODBUS_BRIDGE C ASM)
 
 # Modbus configuration
-include(../../lib/modbus/modbus.cmake)
+set(MODBUS_REQUIRED_ROLE BRIDGE)
 set(MODBUS_MASTER_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_master" CACHE PATH "Modbus master driver")
 set(MODBUS_SLAVE_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_slave" CACHE PATH "Modbus slave driver")
 
@@ -29,15 +29,11 @@ set(INCLUDE_DIRS
 
     ../src
 
-
-
-
     .
 )
 
 set(C_SRCS
     Core/Src/main.c
-
 
     Core/Src/modbus_master_data_interface.c
     ../src/main_app_bridge.c
@@ -61,5 +57,5 @@ set(MCPU "-mcpu=cortex-m0plus")
 include(../config/STM32/compiler_flags.cmake)
 
 add_arm_executable(${CMAKE_PROJECT_NAME} ${C_SRCS} ${ASM_SRCS})
-modbus_attach(${CMAKE_PROJECT_NAME}.elf ROLE BRIDGE)
-arm_link_libraries(${CMAKE_PROJECT_NAME})
+add_subdirectory(../../lib/modbus modbus)
+target_link_libraries(${CMAKE_PROJECT_NAME}.elf PRIVATE modbus_lib)

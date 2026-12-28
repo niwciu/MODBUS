@@ -41,6 +41,10 @@ W nagłówku ustaw oba ID, rozmiar mapy i okres odświeżania. W module mostka d
 | G474RE | DMA/HW | IRQ/HW | DMA/HW + DMA/HW |
 | ATmega328P | IRQ/SW | IRQ/SW | — |
 
+Each example sets `MODBUS_REQUIRED_ROLE` to match its entry point and links `modbus_lib.a` once. Keep only application and board sources in `C_SRCS`.
+
+Każdy przykład ustawia `MODBUS_REQUIRED_ROLE` zgodnie z punktem wejścia i linkuje `modbus_lib.a` jeden raz. W `C_SRCS` zostaw tylko źródła aplikacji i płytki.
+
 Each STM32 role accepts IRQ/SW, IRQ/HW, DMA/SW and DMA/HW. G070R templates cover USART1–4. G474RE covers USART1–3 and UART4–5. AVR supports IRQ/SW only. The STM32 templates default to IRQ/SW. See [porting](port.md) and [CMake](link.md).
 
 Każda rola STM32 obsługuje IRQ/SW, IRQ/HW, DMA/SW i DMA/HW. Szablony G070R obejmują USART1–4, a G474RE USART1–3 oraz UART4–5. AVR obsługuje tylko IRQ/SW. Szablony STM32 startują z IRQ/SW. Zobacz [portowanie](port.md) i [CMake](link.md).

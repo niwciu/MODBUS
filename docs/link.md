@@ -2,13 +2,19 @@
 
 ## Existing CMake target
 
-Copy `lib/modbus`, LICENSE and the [exported port](port.md) into your project. After `add_executable(firmware ...)` set the target’s CMSIS include directories and CPU flags, then add these lines to CMakeLists.txt. Keep the board startup and linker script.
+Copy `lib/modbus`, LICENSE, the G474RE example’s `Drivers/CMSIS` and the [exported port](port.md) into your project. This `CMakeLists.txt` checks linking for STM32G474RE with the ARM GCC toolchain.
 
 ```cmake
 --8<-- "snippets/link.inc"
 ```
 
-`modbus_attach` adds sources to the existing target. Set configuration include paths before calling it. Alternatively use `add_subdirectory(lib/modbus)` and link `modbus_lib` once. This static library defaults to BRIDGE without drivers. Set `MODBUS_ROLE` and active driver directories before adding the subdirectory to include ports. Apply any custom configuration and device includes to the library target too.
+Use this `main.c` for the link check. Before running on hardware replace the test options `-nostartfiles -Wl,-e,main` with board startup and a linker script. Add hardware initialization and the application loop.
+
+```c
+--8<-- "snippets/link_main.inc"
+```
+
+Set the role, port directories, CMSIS paths, definitions and shared CPU flags before `add_subdirectory`. The library selects sources from the manifests and builds `modbus_lib.a`. Link it once. Keep application callbacks and board code in the executable. Without port settings the standalone library defaults to the BRIDGE core.
 
 ## Ready-made project
 
@@ -22,6 +28,6 @@ Choose the example matching your role. Its main function fixes the role. This mi
 
 BRIDGE includes both independent roles. Only the example application implements caching. A custom target chooses how to connect the two roles.
 
-Set [table sizes and timeout](api.md) in one configuration header. Perform a clean build. Check the linker map for one getter per selected role. For an unresolved getter check the driver source list. For duplicate main remove the demo entry point.
+Set [table sizes and timeout](api.md) in one configuration header. Perform a clean build. Check the linker map for one getter per selected role. For an unresolved getter check the active port directory and its `driver.cmake` manifest. For duplicate main remove the demo entry point.
 
 [Connect the application →](roles.md)

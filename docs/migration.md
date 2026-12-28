@@ -6,13 +6,13 @@
 
 1. Keep the public API, data and application callbacks. Remove the previous driver implementations and manually enumerated library sources from the target.
 2. [Copy the port](port.md) and transfer board settings into `modbus_driver_config.h`. Replace `MASTER_USE_DMA` and `SLAVE_USE_DMA` with IRQ/DMA selection and `*_USART_DE_HW_CONTROLL` with SW/HW. The old macros no longer select sources.
-3. [Attach the target](link.md) with CMake 3.20+. On G474 check DMAMUX TX requests for USART1–3 and UART4–5 (25, 27, 29, 31, 33). Check the [mode-specific DE pins](targets.md) before wiring. The G070 bridge slave uses DMA1 Channel1 when DMA is selected.
+3. Remove the direct include of `modbus.cmake`. Use `add_subdirectory` and `target_link_libraries` with `modbus_lib`. [Link the library](link.md) with CMake 3.20+. On G474 check DMAMUX TX requests for USART1–3 and UART4–5 (25, 27, 29, 31, 33). Check the [mode-specific DE pins](targets.md) before wiring. The G070 bridge slave uses DMA1 Channel1 when DMA is selected.
 
 ## Migrate an existing application
 
 1. Replace library references to `src` with `lib/modbus` in build files,
    IDE include paths and analysis tools. Keep `examples/src` for application code.
-   Clean the build tree and link [modbus_lib](index.md).
+   Clean the build tree and link [modbus_lib](link.md).
 2. Update prototypes, wrappers and mocks for both initialization functions.
    They return `e_modbus_init_t` instead of `void`. Continue only on
    `MODBUS_INIT_OK`. Report `MODBUS_INIT_INVALID_ARG_ERR` and

@@ -8,7 +8,8 @@
 
 | File under examples/ · Plik | Action · Zadanie | Check · Kontrola |
 |---|---|---|
-| R `<board>_MODBUS_<role>/CMakeLists.txt` | MCU, C_SRCS, INCLUDE_DIRS, ASM_SRCS (STM32), MMCU (AVR) | verbose build |
+| R `<board>_MODBUS_<role>/CMakeLists.txt` | MCU, C_SRCS, INCLUDE_DIRS, ASM_SRCS (STM32), MMCU (AVR) | `target_link_libraries` |
+| G `<build>/modbus/modbus_lib.a` | selected roles and drivers / wybrane role i sterowniki | ELF, map |
 | R `config/STM32/Toolchain-arm-gcc.cmake`, `compiler_flags.cmake` | compiler, Cortex and ELF / kompilator i rdzeń | CPU, ABI |
 | R `config/AVR/Toolchain-AVR-gcc.cmake`, `AVR_compiler_flags.cmake` | compiler, clock / kompilator, zegar | avr-size, SRAM |
 | P `Core/Src/main.c`, `Core/Inc/main.h` | startup, baud, addresses / start, prędkość, adresy | main_app_* |

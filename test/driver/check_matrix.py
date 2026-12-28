@@ -55,6 +55,44 @@ def check_port(port):
     return {key: macros[key + "_IRQHandler"] for key in ("USART", "TIMER", "DMA")}
 
 
+def check_archive(elf, compiler, pairs, symbols):
+    out = elf.parent
+    members = command(compiler + "-ar", "t", out / "modbus/modbus_lib.a").splitlines()
+    linker_map = elf.with_suffix(".map").read_text()
+    graph = command("ninja", "-C", out, "-t", "commands", elf.name)
+    link = graph.splitlines()[-1]
+    if link.count("modbus/modbus_lib.a") != 1 or "whole-archive" in link or "--gc-sections" not in link:
+        raise RuntimeError(link)
+    expected = ["modbus_driver_interface.c.obj"] * len(pairs)
+    if compiler == "avr":
+        flags = ("-mmcu=atmega328p", "-DF_CPU=16000000UL", "-fshort-enums")
+    else:
+        flags = ("-mcpu=cortex-m0plus", "-DSTM32G070xx") if "070" in elf.name else ("-mcpu=cortex-m4", "-DSTM32G474xx")
+        for pair in pairs.values():
+            tx, de = pair.lower().split("_")
+            expected.extend([f"modbus_tx_{tx}.c.obj", f"modbus_de_{de}.c.obj"])
+    for role in ("MASTER", "SLAVE"):
+        member = f"modbus_{role.lower()}.c.obj"
+        if members.count(member) != int(role in pairs):
+            raise RuntimeError(f"Unexpected {member} count in {members}")
+        if role in pairs:
+            expected.append(member)
+    for member in set(expected):
+        if members.count(member) != expected.count(member) or f"modbus_lib.a({member})" not in linker_map:
+            raise RuntimeError(f"Incorrect archive or map for {member}")
+    if "MASTER" in pairs and "modbus_master_coil_read" not in symbols:
+        raise RuntimeError("Missing strong application callback")
+    for line in graph.splitlines():
+        if " -c " not in line:
+            continue
+        if "modbus/CMakeFiles/modbus_lib" in line:
+            if not all(flag in line for flag in flags):
+                raise RuntimeError(f"Missing device flags: {line}")
+        elif "/lib/modbus/" in line or any(f"/{member} " in line for member in members):
+            raise RuntimeError(f"Library source compiled into firmware: {line}")
+    return graph
+
+
 def check_image(out, ports, pairs, avr):
     elf, = out.glob("*.elf")
     compiler = "avr" if avr else "arm-none-eabi"
@@ -76,13 +114,13 @@ def check_image(out, ports, pairs, avr):
                     raise RuntimeError(f"Unexpected vector {role} {handler}")
             expected = {"modbus_driver_interface.c.obj", f"modbus_tx_{tx.lower()}.c.obj", f"modbus_de_{de.lower()}.c.obj"}
             # Ninja keeps old objects. Inspect only commands in the current graph.
-            graph = command("ninja", "-C", out, "-t", "commands", f"{elf.name}_{role}")
+            graph = command("ninja", "-C", out, "-t", "commands", f"modbus_lib_{role}")
             selected = set(re.findall(r"/(modbus_\w+\.c\.obj)\b", graph))
             if selected != expected:
                 raise RuntimeError(f"{role} {selected} != {expected}")
     text, data, bss = map(int, command(compiler + "-size", elf).splitlines()[1].split()[:3])
     # Exclude stale stack reports left by Ninja after switching TX, DE or port.
-    graph = command("ninja", "-C", out, "-t", "commands", elf.name)
+    graph = check_archive(elf, compiler, pairs, symbols)
     reports = [p for p in out.rglob("*.su") if p.relative_to(out).with_suffix(".obj").as_posix() in graph]
     frames = [int(line.split("\t")[1]) for p in reports for line in p.read_text().splitlines() if "\t" in line]
     if not frames:

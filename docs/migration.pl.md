@@ -6,7 +6,7 @@
 
 1. Zachowaj publiczne API, obiekty danych i callbacki aplikacji. Usuń z listy źródeł poprzednie implementacje sterowników oraz ręcznie wpisane źródła biblioteki.
 2. [Skopiuj port](port.md) i przenieś ustawienia sprzętowe do `modbus_driver_config.h`. Zastąp `MASTER_USE_DMA` i `SLAVE_USE_DMA` wyborem IRQ/DMA. Zamiast `*_USART_DE_HW_CONTROLL` wybierz SW/HW. Stare makra nie wybierają już źródeł.
-3. [Podłącz target](link.md) w CMake 3.20+. Na G474 sprawdź żądania TX DMAMUX dla USART1–3 oraz UART4–5 (25, 27, 29, 31, 33). Sprawdź [piny DE zależne od trybu](targets.md) przed zmianą okablowania. Dla G070 w mostku DMA slave’a używa DMA1 Channel1.
+3. Usuń bezpośrednie dołączanie `modbus.cmake`. Użyj `add_subdirectory` i `target_link_libraries` z `modbus_lib`. [Podłącz target](link.md) w CMake 3.20+. Na G474 sprawdź żądania TX DMAMUX dla USART1–3 oraz UART4–5 (25, 27, 29, 31, 33). Sprawdź [piny DE zależne od trybu](targets.md) przed zmianą okablowania. Dla G070 w mostku DMA slave’a używa DMA1 Channel1.
 
 ## Przeniesienie aplikacji
 

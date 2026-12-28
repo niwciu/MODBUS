@@ -2,13 +2,19 @@
 
 ## Własny projekt CMake
 
-Skopiuj `lib/modbus`, LICENSE i [wyeksportowany port](port.md) do projektu. Po `add_executable(firmware ...)` ustaw ścieżki CMSIS oraz flagi CPU targetu i dodaj poniższe linie do CMakeLists.txt. Zachowaj startup i skrypt linkera płytki.
+Skopiuj do projektu katalogi `lib/modbus`, `Drivers/CMSIS` z przykładu G474RE, plik LICENSE oraz [wyeksportowany port](port.md). Poniższy `CMakeLists.txt` sprawdza linkowanie dla STM32G474RE z toolchainem ARM GCC.
 
 ```cmake
 --8<-- "snippets/link.inc"
 ```
 
-`modbus_attach` dodaje źródła do istniejącego targetu. Wcześniej ustaw ścieżki nagłówków konfiguracji. Alternatywnie użyj `add_subdirectory(lib/modbus)` i raz podlinkuj `modbus_lib`. Biblioteka statyczna domyślnie buduje BRIDGE bez sterowników. Jeśli chcesz je dołączyć, przed dodaniem podkatalogu ustaw `MODBUS_ROLE` i katalogi aktywnych portów. Przekaż także bibliotece własną konfigurację i ścieżki nagłówków urządzenia.
+Do próby linkowania użyj pliku `main.c` poniżej. Przed uruchomieniem na płytce zastąp testowe opcje `-nostartfiles -Wl,-e,main` startupem i skryptem linkera płytki oraz dodaj inicjalizację sprzętu i pętlę aplikacji.
+
+```c
+--8<-- "snippets/link_main.inc"
+```
+
+Przed `add_subdirectory` ustaw rolę, katalogi portów, ścieżki CMSIS, definicje i flagi CPU wspólne dla aplikacji i biblioteki. Biblioteka wybiera źródła z manifestów i buduje `modbus_lib.a`. Linkuj ją raz. W aplikacji zostaw własne callbacki i kod płytki. Bez konfiguracji portów samodzielna biblioteka domyślnie buduje rdzeń BRIDGE.
 
 ## Gotowy projekt
 
@@ -22,6 +28,6 @@ Wybierz przykład pasujący do roli. Jego main wymaga konkretnej roli. Poniższy
 
 BRIDGE włącza dwie niezależne role. Buforowanie danych realizuje przykładowa aplikacja. We własnym projekcie sam określasz powiązania między rolami.
 
-Ustaw [rozmiary tablic i timeout](api.md) w jednym nagłówku konfiguracji. Wykonaj czystą kompilację. W mapie linkera sprawdź jeden getter na rolę. Przy braku gettera sprawdź listę źródeł sterownika. Przy podwójnym main usuń punkt wejścia przykładu.
+Ustaw [rozmiary tablic i timeout](api.md) w jednym nagłówku konfiguracji. Wykonaj czystą kompilację. W mapie linkera sprawdź jeden getter na rolę. Przy braku gettera sprawdź katalog aktywnego portu i jego manifest `driver.cmake`. Przy podwójnym main usuń punkt wejścia przykładu.
 
 [Połącz aplikację →](roles.md)

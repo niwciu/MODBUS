@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-from check_matrix import DEFAULTS, PAIRS, TEMPLATES
+from check_matrix import check_archive, DEFAULTS, PAIRS, TEMPLATES
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
@@ -87,6 +87,9 @@ def build(project, mode):
     run("cmake", "--build", out)
     (elf,) = out.glob("*.elf")
     missing = check_avr(elf) if project.name.startswith("AT") else check_arm(project, elf)
+    if project.parent == EXAMPLES:
+        compiler = "avr" if board.startswith("AT") else "arm-none-eabi"
+        check_archive(elf, compiler, dict(zip(roles, pairs)), symbols(elf, compiler))
     if missing:
         raise RuntimeError(f"{elf.name} missing strong IRQ handlers: {missing}")
 

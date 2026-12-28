@@ -22,7 +22,7 @@ set(H_FUSE   0xde)
 set(E_FUSE   0xff)
 
 # Modbus configuration
-include(../../lib/modbus/modbus.cmake)
+set(MODBUS_REQUIRED_ROLE MASTER)
 set(MODBUS_MASTER_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_master" CACHE PATH "Modbus master driver")
 
 set(INCLUDE_DIRS
@@ -48,5 +48,5 @@ include(../config/AVR/AVR_compiler_flags.cmake)
 add_compile_options(${COMPILE_OPTIONS})
 
 add_AVR_executable(${CMAKE_PROJECT_NAME} ${C_SRCS})
-modbus_attach(${CMAKE_PROJECT_NAME}.elf ROLE MASTER)
-AVR_link_libraries(${CMAKE_PROJECT_NAME})
+add_subdirectory(../../lib/modbus modbus)
+target_link_libraries(${CMAKE_PROJECT_NAME}.elf PRIVATE modbus_lib)

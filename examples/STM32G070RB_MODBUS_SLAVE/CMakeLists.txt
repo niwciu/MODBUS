@@ -26,27 +26,18 @@ set(CUSTOM_TARGETS_FILE_DIR ./custom_targets.cmake)
 project(STM32G070RB_MODBUS_SLAVE C ASM)
 
 # Modbus configuration
-include(../../lib/modbus/modbus.cmake)
+set(MODBUS_REQUIRED_ROLE SLAVE)
 set(MODBUS_SLAVE_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_slave" CACHE PATH "Modbus slave driver")
 
 set(INCLUDE_DIRS
-Core
-Core/Inc/
-Core/Startup
+    Core/Inc
+    Core/Startup
+    Drivers/CMSIS/Device
+    Drivers/CMSIS/Include
 
-Drivers
-Drivers/CMSIS
-Drivers/CMSIS/Device
-Drivers/CMSIS/Include
-# Drivers/CMSIS/STM32G0_Drivers
-# Drivers/STM32G0_Drivers/core_init
+    ../src
 
-../src
-
-
-
-
-.
+    .
 )
 
 set(C_SRCS
@@ -67,24 +58,15 @@ set(GLOBAL_DEFINES
     -DSTM32G070xx
 )
 
-set(LINKED_LIBS
-
-)
-
-link_directories(
-
-)
-
 include(${CUSTOM_TARGETS_FILE_DIR})
 
 include_directories(${INCLUDE_DIRS})
 add_definitions(${GLOBAL_DEFINES})
 
 set(MCPU "-mcpu=cortex-m0plus")
-include(    ../config/STM32/compiler_flags.cmake)
+include(../config/STM32/compiler_flags.cmake)
 
 # generate elf file
 add_arm_executable(${CMAKE_PROJECT_NAME} ${C_SRCS} ${ASM_SRCS})
-modbus_attach(${CMAKE_PROJECT_NAME}.elf ROLE SLAVE)
-
-arm_link_libraries(${CMAKE_PROJECT_NAME} ${LINKED_LIBS})
+add_subdirectory(../../lib/modbus modbus)
+target_link_libraries(${CMAKE_PROJECT_NAME}.elf PRIVATE modbus_lib)
