@@ -1,0 +1,19 @@
+# Migracja i warunki wydania
+
+**Wydanie zablokowane do zakończenia testów sprzętowych i zgody opiekuna.**
+
+## Przeniesienie aplikacji
+
+1. Zmień ścieżki biblioteki z `src` na `lib/modbus` w konfiguracji kompilacji, IDE i analizatorach. Zachowaj `examples/src` dla aplikacji. Wyczyść katalog wynikowy i [dołącz modbus_lib](link.md).
+2. Dostosuj prototypy, funkcje pośrednie i atrapy obu inicjalizacji. Wynik zmienił się z `void` na `e_modbus_init_t`. Kontynuuj po `MODBUS_INIT_OK`. Osobno zgłaszaj `MODBUS_INIT_INVALID_ARG_ERR` i `MODBUS_INIT_DRIVER_INIT_ERR`. Unikaj ponownej inicjalizacji aktywnej roli.
+3. Zmień `fun_conde` na `fun_code` w obsłudze odpowiedzi, błędów i inicjalizatorach struktur. Porównaj z `modbus_public_type.h`.
+4. Uzgodnij sygnaturę wysyłania z `volatile const modbus_buf_t *tx_msg`. W `modbus_req_resp_t` pole `data` wskazuje na bajty volatile, a `len` jest volatile. Popraw sygnatury zamiast usuwać kwalifikatory rzutowaniem. Osobno sprawdź synchronizację ISR z pętlą.
+5. Przelicz czas i RAM. Przy 9600 baud i 11 bitach na znak sama transmisja 25 bajtów trwa około 28,6 ms. Sprawdź początek i koniec odmierzania domyślnych 1000 ms. Na AVR przeanalizuj mapę linkera i zmierz szczyt stosu z zagnieżdżonymi przerwaniami.
+
+## Zmiany w b78f143
+
+Odrzucone init zachowuje aktywną konfigurację. Sprawdź długości przed zapisem oraz funkcję, liczbę bajtów i echo w odpowiedzi. Raporty FC05/06 mają ilość 1. Timeout zmienił się z 20 na 1000 ms i obejmuje całą odpowiedź z ciszą RTU. Wywołuj `update_modbus_master_timout_timer()` co 1 ms. Oba porty mostka mają ID 1 na osobnych magistralach. Oba mostki używają SysTick. Sprawdź TIM7_LPTIM2_IRQHandler na G070RB.
+
+Slave AVR korzysta z lokalnego `Core/Inc/modbus_config.h` z 22 cewkami i 20 pozycjami każdej pozostałej tabeli. Raport podaje 1389 B statycznie / 659 B wolnych dla slave oraz 1671 B statycznie / 377 B wolnych dla mastera. Zmierz głębokość stosu z przerwaniami.
+
+Przed wydaniem wykonaj [testy na stanowisku](testing.md), zmierz odstępy RX, DE i DMA, potwierdź zegary, piny i zachowanie mostka po przerwaniu łączności.

@@ -1,11 +1,13 @@
-# ModBus corss platform C library 
+# Modbus RTU library for embedded C
+
+> **Release blocked.** Read the [review findings and migration guide](docs/migration.md) before integrating this development snapshot.
 ![GitHub License](https://img.shields.io/github/license/niwciu/MODBUS)  
 ![GitHub top language](https://img.shields.io/github/languages/top/niwciu/MODBUS)
 ![GitHub Release](https://img.shields.io/github/v/release/niwciu/MODBUS)  
 
 
 # Features
-- Contain ModBus RTU Master and Slave implementation
+- Contains Modbus RTU Master and Slave implementation
 - Support the following functions:
   - Read Coils (0x01)
   - Read Discrete Inputs (0x02)
@@ -16,11 +18,35 @@
   - Write Multiple Coils (0x0F)
   - Write Multiple registers (0x10)
 - Possible to run master and slave functionality on one hardware platform
-- Contain examples of:
-  - ModBus Master RTU implementation
-  - ModBus Slave RTU implementation
-  - ModBus Master & Slave implementation on one harwdware platform
-- Library contain unit test and integration tests that can be reused in project if needed
+- Contains examples of:
+  - Modbus Master RTU implementation
+  - Modbus Slave RTU implementation
+  - Modbus Master & Slave implementation on one hardware platform
+- Unity host tests and hardware test projects
+
+## Start here
+
+[Start](docs/index.md) · [Example](docs/run.md) · [Port](docs/port.md) · [Link](docs/link.md) · [Roles](docs/roles.md) · [API](docs/api.md) · [RTU driver](docs/driver.md) ·
+[Build and test](docs/testing.md) · [Po polsku](docs/index.pl.md)
+
+## Documentation preview
+
+From the repository root with Python 3.11 and a POSIX shell run
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-docs.txt
+python snippets/check.py --integration
+mkdocs build --strict
+mkdocs serve
+```
+
+Open http://127.0.0.1:8000/ and stop with Ctrl+C.
+
+[Contributing](docs/contributing.md) · [Changelog](docs/changelog.md) ·
+[Release procedure](docs/release.md) · [MIT license](LICENSE) ·
+[Legacy wiki](https://github.com/niwciu/MODBUS/wiki)
 
 ## Building and testing
 
@@ -66,10 +92,6 @@ Hardware measurements still require a board and an RS-485 transceiver.
 - Run `mkdir -p reports/doxygen && (cd doc && doxygen Doxyfile)` with Graphviz
   installed. Open `reports/doxygen/html/index.html` for the current API.
   The checked-in HTML and CHM are historical snapshots.
-
-# How to run examples, configure, use in project, colaborate and more
-For more information about running the examples, configuration and usage of the library, as well as collaboration in the project please refer to 
-[MODBUS wiki](https://github.com/niwciu/MODBUS/wiki)
 
 ***
 ![myEmbeddedWayBanerWhiteSmaller](https://github.com/user-attachments/assets/f4825882-e285-4e02-a75c-68fc86ff5716)

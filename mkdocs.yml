@@ -1,0 +1,54 @@
+hooks: [snippets/excerpts.py]
+site_name: MODBUS · Embedded C
+repo_url: https://github.com/niwciu/MODBUS
+theme:
+  name: material
+  custom_dir: overrides
+  language: en
+  features: [navigation.sections, content.code.copy]
+validation:
+  links:
+    anchors: warn
+    unrecognized_links: warn
+extra_css: [assets/style.css]
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      check_paths: true
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: pl
+          name: Polski
+          build: true
+          nav_translations:
+            Integration: Integracja
+            Reference: Informacje techniczne
+            Maintenance: Utrzymanie
+            Examples: Edycja przykładów
+            Inventory: Wykaz plików
+nav:
+  - index.md
+  - Integration:
+      - run.md
+      - port.md
+      - link.md
+      - roles.md
+  - Reference:
+      - api.md
+      - Examples: targets.md
+      - Inventory: inventory.md
+      - driver.md
+      - testing.md
+  - Maintenance:
+      - migration.md
+      - contributing.md
+      - release.md
+      - changelog.md
