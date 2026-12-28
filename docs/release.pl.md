@@ -1,16 +1,16 @@
-# Procedura wydania
+# CI i procedura wydania
 
-**Wydanie zablokowane.** Po usunięciu [usterek](migration.md) powtórz weryfikację. Usuń jawne zatrzymanie trybów release i pages w osobnej zmianie poddanej przeglądowi.
+**Publikacja jest zablokowana.** Cztery workflowy mają dostęp do repozytorium tylko do odczytu. Ręczne uruchomienie tworzy jedynie tymczasowe artefakty Actions. Żaden workflow nie tworzy tagów ani wydań i nie wdraża Pages.
 
-Stosuj vMAJOR.MINOR.PATCH. Zwiększ MAJOR przy niezgodnych zmianach API lub sterownika, MINOR przy zgodnych rozszerzeniach, PATCH przy zgodnych poprawkach. Przed scaleniem przejrzyj różnice względem poprzedniego tagu i dodaj datowaną sekcję z opisem migracji do [historii](changelog.md).
+| Workflow | Uruchomienie | Kontrole i artefakty |
+|---|---|---|
+| CI Pipeline | Push, pull request, ręcznie | Unity i gcovr (minimum 90% linii), formatowanie, Cppcheck, Lizard, ASan/UBSan, logi firmware Debug i Release, HTML Doxygen |
+| Documentation | Push, pull request, ręcznie, z Pages | [Przykłady kodu](testing.md), MkDocs strict, linki wewnętrzne, przełącznik EN/PL i archiwum strony |
+| Pages dry run | Ręcznie | Wywołuje Documentation w celu przygotowania archiwum strony |
+| Release dry run | Ręcznie | Pakuje `lib/modbus` i `LICENSE` z wybranego commitu wraz z SHA-256 |
 
-## Warunki publikacji
+## Jak sprawdzić wersję
 
-Chroń main oraz tagi wersji. Ogranicz środowiska release i github-pages do main i wymagaj zatwierdzenia przez recenzenta. W Pages wybierz GitHub Actions. Dopiero po sprawdzeniu ograniczeń ustaw zmienną repozytorium `PUBLICATION_ENABLED` na `true`. Wymagaj CI Pipeline i Documentation. Sprawdź pominięte kontrole i dołącz [wyniki sprzętowe](testing.md) do przeglądu.
-
-## Uruchomienie ręczne
-
-1. Na main uruchom Manual publication w trybie check. Sprawdź archiwum i sumę kontrolną. Paczka zawiera źródła, CMake i licencję MIT. Projekty płytek i SDK są dostępne w pełnym repozytorium.
-2. Po akceptacji opiekun tworzy chroniony tag na przetestowanym końcu main. Wybierz release na main i podaj istniejący tag. Przed zatwierdzeniem środowiska porównaj commit i wynik CI dla push.
-3. Po kontroli wydania uruchom pages na main, zatwierdź github-pages i sprawdź nawigację oraz wyszukiwanie. Poprawki samej dokumentacji można wdrażać po CI. Strona pokazuje ostatnią zatwierdzoną wersję.
-4. Aby wycofać stronę, wdróż zatwierdzone odwrócenie zmiany na main. Kod popraw nową wersją PATCH, zachowaj poprzednie tagi.
+1. W Actions wybierz gałąź i potwierdź SHA commitu w obu automatycznych przebiegach. Sprawdź każde zadanie i pobierz raporty w ciągu siedmiu dni. Kontrola firmware buduje też projekty stanowiskowe. Fizyczne HIL jest opcjonalne.
+2. Gdy workflow znajdzie się na gałęzi domyślnej, wybierz **Run workflow** i wskaż gałąź. Sprawdź stronę w podkatalogu projektu. Pobierz i rozpakuj artefakt źródłowy, a następnie wykonaj `sha256sum -c SHA256SUMS`.
+3. Przed przyszłą publikacją uzyskaj zgodę opiekuna na osobną zmianę workflowów, chronione środowiska i sprawdzony commit. Przejrzyj [migrację](migration.md) i uzupełnij [historię zmian](changelog.md). W vMAJOR.MINOR.PATCH kolejne liczby odpowiadają zmianom niezgodnym, zgodnym rozszerzeniom i poprawkom.

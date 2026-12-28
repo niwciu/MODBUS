@@ -1,5 +1,5 @@
 <nav class="locale" aria-label="English / Polski">
   {% for alt in config.extra.alternate %}
-    <a href="{{ alt.link | url }}" hreflang="{{ alt.lang }}" lang="{{ alt.lang }}" aria-label="{{ alt.name }}"{% if alt.lang == config.theme.language %} aria-current="page"{% endif %}>{{ alt.lang | upper }}</a>
+    <a href="{{ (alt.link.lstrip("/") or "./") | url if alt.link.startswith("/") else alt.link | url }}" hreflang="{{ alt.lang }}" lang="{{ alt.lang }}" aria-label="{{ alt.name }}"{% if alt.lang == config.theme.language %} aria-current="page"{% endif %}>{{ alt.lang | upper }}</a>
   {% endfor %}
 </nav>

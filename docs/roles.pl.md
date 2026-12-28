@@ -15,11 +15,20 @@ Rozszerz mapę według pętli w `register_modbus_data`. Zmień równocześnie EX
 
 ## Master
 
-Uruchom `modbus_master_init(RTU, 115200, NONE)`. Po MODBUS_INIT_OK wywołaj raz `request_sample()`. W pętli wykonuj `update_modbus_master_manager()`. W przykładzie użyj wspólnego ticka z SysTick lub TIMER2_COMPA_vect. We własnej aplikacji bez tego ticka wywołuj `update_modbus_master_timout_timer()` raz na ms.
+Poniższy moduł pokazuje cały cykl żądania i odpowiedzi. Jego tick 1 ms podłącz do SysTick lub TIMER2_COMPA_vect.
 ```c
 --8<-- "snippets/master.inc"
 ```
-Dołącz funkcję zwrotną do programu. Po odpowiedzi oczekuj sample_ready i 2001. Wyzeruj flagę po odebraniu próbki. Przyjęcie do kolejki dopiero rozpoczyna transakcję. Przy pełnej kolejce odłóż pracę. Przed ponowieniem sprawdź parametry PDU lub awarię sterownika. Oddziel wyjątki, timeout i błędy komunikacji.
+Kompiluj ten moduł w programie zamiast istniejących callbacków mastera. Po przygotowaniu sprzętu wywołaj `start_master()`; kontynuuj tylko po `MODBUS_INIT_OK`. Wywołuj `request_sample()` raz na okres próbkowania aplikacji, tylko gdy `master_sample_pending()` jest false i odebrano poprzedni wynik. `master_app_poll()` działa w każdym obiegu głównej pętli; `master_app_1ms_tick()` dokładnie raz na ms (nie dubluj ticka z przykładu). Trzy funkcje `master_take_*` wywołuj w pętli z adresami wyjściowymi. Poprawna próbka to 2001; odczyt zdarzenia błędu zeruje jego flagę. Ten przykład obsługuje tylko jedno żądanie FC03 w toku.
+
+| Wynik kolejki | Działanie |
+|---|---|
+| `MODBUS_MASTER_REQUEST_SENDED_TO_QUEUE` | Czekaj na callback odpowiedzi lub błędu, to jeszcze nie sukces na łączu |
+| `MODBUS_MASTER_FREE_QUEUE_EMPTY_ERROR` | Odłóż kolejne żądanie; nadal obsługuj manager |
+| `MODBUS_MASTER_LIB_PDU_REQ_ERROR` | Sprawdź argumenty, adres i liczbę danych |
+| `MODBUS_MASTER_LIB_RTU_SEND_ERROR` | Zdiagnozuj sterownik/RTU przed ponowieniem |
+
+Callback błędu komunikacji odróżnia CRC/ramkę od timeoutu przez `resp_read_error`; callback wyjątku zgłasza poprawną odpowiedź błędną protokołu ze slave’a. Odłącz peer i obserwuj timeout; oddzielnie z PC wyślij żądanie adresu spoza mapy i obserwuj wyjątek protokołu. Nie ponawiaj zapisu bez sprawdzenia skutków.
 
 Przykład kolejkuje razem odczyt i zapis cewki. Aby zapisać świeżą wartość, zaplanuj zapis dopiero po callbacku odczytu.
 

@@ -29,6 +29,23 @@ In `modbus_driver_interface.c` implement the [driver table](driver.md). Keep the
 ```
 Repeat step 1. If bytes arrive without a frame, measure both timer events and inspect the IRQ vector.
 
+## Minimal driver skeleton
+
+For a complete working target use the supplied driver template selected above. The skeleton below is a **syntax-checked contract example**, not firmware: implement the board functions and call the event helpers from your board ISR. The board layer owns UART error reporting, RX/DE pins, the RTU timers and timing recovery; reset the RX frame state on a valid new frame. For master use a distinct driver getter and instance.
+
+```c
+--8<-- "snippets/driver.inc"
+```
+
+| Hardware event | Driver action |
+|---|---|
+| RX byte | Record via `modbus_RTU_store_byte`, restart appropriate timer, notify on overflow |
+| 1.5T, then total 3.5T | Notify each event at the documented boundary |
+| UART TXE or DMA service | Feed bytes; do not report TX complete yet |
+| USART TC | Restore DE receive state and report completion |
+
+Before replacing a known working driver, build and run the [bench checklist](testing.md).
+
 [Link your project →](link.md)
 
 G474RE templates implement DMA interrupts locally. Do not include `modbus_dma_it.h`. Run `python3 test/driver/check_firmware.py` to link the templates and check the example firmware before bench tests.

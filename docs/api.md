@@ -20,8 +20,13 @@ implementations of the weak hooks declared in `modbus_master_data_interface.h`.
 | 05, 06 | `write_single_coil`, `write_single_reg` | address, ID, value |
 | 0F, 10 | `write_multiple_coils`, `write_multiple_reg` | address, quantity, ID, data pointer |
 
-Keep write buffers valid until completion as a precaution pending review of copy
-semantics. Check the device's register map for address numbering.
+FC0F/FC10 copy the supplied values into the request buffer synchronously before queueing. The caller's array must be valid during the call; unlike slave storage, it need not remain live after the call returns. These examples require a writable map covering both addresses.
+
+```c
+--8<-- "snippets/write.inc"
+```
+
+Await write confirmation via `modbus_master_coil_write` or `modbus_master_hreg_write`.
 
 ## Slave
 
@@ -36,6 +41,17 @@ register_app_data_to_modbus_slave_inreg_table(0, &temperature);
 Read that input register with function 04. For the other tables replace
 `inreg` with `hreg`, `coils` or `din`. Bit tables take `modbus_coil_disin_t *`.
 Coordinate access if interrupts or other tasks also update the data.
+
+## Address map
+
+| Object | FC read | FC write | C type | Raw address / common display |
+|---|---|---|---|---|
+| Coil | 01 | 05, 0F | `modbus_coil_disin_t` | 21 / 00022 |
+| Discrete input | 02 | — | `modbus_coil_disin_t` | 0 / 10001 |
+| Input register | 04 | — | `modbus_reg_t` | 0 / 30001 |
+| Holding register | 03 | 06, 10 | `modbus_reg_t` | 0 / 40001 |
+
+Send the raw zero-based PDU address, not the displayed 4xxxx register number. Each map is independent; unregistered/out-of-range addresses report exception 02. Exception 01 means illegal function; exception 03 means illegal data value. For a specific device check its actual map and access permissions; do not assume any address is writable.
 
 ## Compile-time settings
 

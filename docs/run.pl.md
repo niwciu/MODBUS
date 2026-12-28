@@ -22,4 +22,22 @@ To wartość oczekiwana przed zapisem. Przy ciszy sprawdź RX i DE, identyfikato
 
 Baud zmień w wywołaniu w `Core/Src/main.c`, parzystość przy inicjalizacji we wspólnym module aplikacji. Uzgodnij jego `Slave_ID` (1) z `SLAVE_ADDRES_EXAMPLE_NODE` (1) w `Core/Inc/main.h` mastera. Zmiany współdzielone obejmują wszystkie płytki.
 
+## Sprawdź z komputera
+
+Użyj adaptera USB–RS-485 z automatycznym sterowaniem kierunkiem. Podłącz A/B i odniesienie sygnału (GND) zgodnie z obiema dokumentacjami; oznaczenia A/B nie są uniwersalne. Zastosuj odpowiednią terminację; nie podłączaj RS-485 bezpośrednio do pinów MCU.
+
+```sh
+python3 -m venv .venv-modbus
+. .venv-modbus/bin/activate
+python -m pip install pyserial==3.5
+python snippets/pc_rtu.py --dry-run
+python snippets/pc_rtu.py --port /dev/ttyUSB0
+```
+
+Test dry-run sprawdza kodowanie RTU bez sprzętu. Kolejne wywołanie wysyła FC03 do ID 1, surowy adres 0 i wyświetla `FC03 address 0: 2001 (PASS)`. Zmień nazwę portu na własną (np. COM4 na Windows). Po zmianie wartości w przykładzie dodaj `--expected 2002`.
+
+Tylko na odłączonym stanowisku testowym dodaj `--write-coil`, aby przełączyć cewkę 21 (FC05), potwierdzić stan (FC01) i przywrócić stan początkowy. Dioda powinna reagować. Skrypt próbuje przywrócić wartość także przy błędzie; po przerwaniu sprawdź stan cewki. Domyślnie nie zapisuje cewek.
+
+[Lista testów sprzętowych i diagnostycznych](testing.md).
+
 [Przenieś sterownik →](port.md)

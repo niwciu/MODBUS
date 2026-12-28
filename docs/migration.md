@@ -1,6 +1,6 @@
 # Migration and release gates
 
-**Release blocked pending hardware tests and maintainer approval.**
+**Publication requires maintainer approval. Physical HIL is a future, non-blocking step.**
 
 ## Migrate an existing application
 
@@ -28,4 +28,4 @@ Rejected initialization preserves the running configuration. Validate lengths be
 
 AVR slave overrides `Core/Inc/modbus_config.h` with 22 coils and 20 entries per remaining table. The build report gives 1389 B static / 659 B free for slave and 1671 B static / 377 B free for master. Measure stack depth including interrupts.
 
-Before release run [the bench checklist](testing.md), measure RX gaps, DE and DMA, confirm clocks and pins and exercise the bridge after disconnects.
+For future hardware validation run [the bench checklist](testing.md), measure RX gaps, DE and DMA, confirm clocks and pins and exercise the bridge after disconnects.

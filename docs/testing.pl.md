@@ -27,7 +27,22 @@ Sprawdź zegar i bezpieczniki przed programowaniem. Poniższe kontrole obejmują
 3. Dla `main_app_bridge.c` podłącz mastera i slave’a po przeciwnych stronach. Zmień cewkę i rejestr holding w slave, odczytaj po odświeżeniu przez mostek. Sprawdź stare dane po rozłączeniu. Nie zakładaj przekazywania zapisów.
 4. Zapisz commit, płytkę, narzędzia, ustawienia, ramki oczekiwane i zmierzone, [przebiegi](driver.md) oraz wynik każdego przypadku.
 
+## Diagnostyka
+
+| Objaw | Sprawdź najpierw | Następna próba |
+|---|---|---|
+| Brak odpowiedzi | Port, ID, 115200 8N2, A/B, odniesienie, DE | [Znany odczyt FC03](run.md); zmierz RX i USART TC |
+| CRC lub błąd ramki | Parzystość, baud, terminację, przerwę między znakami | Zapisz RX/TX przez ModbusSniffer lub analizator; wyślij poprawną ramkę po błędnej |
+| Timeout/ponowienie | Tick 1 ms, czas odpowiedzi, ostatni bit stopu | Odłącz i podłącz peer; sprawdź timeout i następny poprawny odczyt |
+| Zła wartość lub wyjątek 02 | Surowy adres, FC, mapę, czas życia wskaźnika | Odczytaj adres 0 i sprawdź zarejestrowaną wartość |
+| Reset AVR / uszkodzone dane | Zapas stosu, rozmiary tablic, zegar | Sprawdź mapę/avr-size i zmierz szczyt stosu przy przerwaniach |
+| Nieświeże dane bridge | Oba ID, UART-y i callback z dołu | Zmień rejestr na dole, odłącz/podłącz, obserwuj cache na górze |
+
+Do przypadku błędnego zapisz commit, target, narzędzia, parametry portu, bajty TX/RX i wynik oczekiwany/rzeczywisty.
+
 ## Lokalne kontrole CI
+
+Sprawdź [wyzwalacze i artefakty](release.md). Poniższe dodatkowe kontrole wymagają zależności target managera. Przy przejściu z Ninja na Make opcja `-r` odtwarza katalog wynikowy.
 
 ```sh
 --8<-- "snippets/verify.inc"

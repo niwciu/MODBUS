@@ -29,6 +29,23 @@ W `modbus_driver_interface.c` zaimplementuj [tablicę sterownika](driver.md). Za
 ```
 Powtórz krok 1. Jeśli są bajty bez ramki, zmierz oba zdarzenia czasowe i sprawdź wektor IRQ.
 
+## Minimalny szkielet sterownika
+
+Dla kompletnego działającego targetu użyj wskazanego wcześniej dostarczonego szablonu. Poniższy szkielet to **przykład kontraktu sprawdzany składniowo**, nie gotowy firmware: zaimplementuj funkcje płytki i wywołuj zdarzenia z właściwych ISR. Warstwa sprzętowa odpowiada za błędy UART, piny RX/DE, timery RTU i powrót do synchronizacji; ustal stan odbioru na granicy nowej poprawnej ramki. Dla mastera użyj osobnego gettera i instancji.
+
+```c
+--8<-- "snippets/driver.inc"
+```
+
+| Zdarzenie sprzętowe | Akcja sterownika |
+|---|---|
+| Bajt RX | Zapis przez `modbus_RTU_store_byte`, restart timera, zgłoszenie przepełnienia |
+| 1.5T, a potem łącznie 3.5T | Zgłoś każde zdarzenie na właściwej granicy |
+| Obsługa UART TXE lub DMA | Podaj bajty; jeszcze nie zgłaszaj końca TX |
+| USART TC | Przywróć DE do odbioru i zgłoś zakończenie transmisji |
+
+Przed wymianą działającego sterownika zbuduj nowy i wykonaj [listę testów sprzętowych](testing.md).
+
 [Dołącz bibliotekę →](link.md)
 
 Szablony G474RE obsługują przerwania DMA lokalnie. Pomiń `modbus_dma_it.h`. Przed próbami na sprzęcie uruchom `python3 test/driver/check_firmware.py`, aby połączyć szablony i sprawdzić firmware przykładów.

@@ -1,6 +1,6 @@
 # File checklist · Lista plików
 
-> **b78f143** · Reference extracted from the current checkout. Verify with `python snippets/check.py --integration` before using the guide. Dane pochodzą z lokalnego kodu. Przed użyciem sprawdź zgodność powyższym poleceniem.
+> Reference generated from the current checkout. Verify with `python snippets/check.py --integration` before using the guide. Odniesienia generowane z bieżącego checkoutu. Przed użyciem sprawdź powyższym poleceniem.
 
 **R** required for the selected example / wymagane dla przykładu · **P** port or replace / dostosuj lub zastąp · **O** optional / opcjonalne · **G** generated / wynik kompilacji.
 
@@ -44,6 +44,8 @@
 | P `Core/Src/modbus_master_data_interface.c` | implement callbacks from `modbus_master_data_interface.h` / zaimplementuj callbacki | linker map vs `master_internall/modbus_master_data_interface_weak.c` |
 | O `modbus_slave.h` event hooks | register_slave_req_recived_event_cb, register_slave_resp_send_event_cb | event counts / liczba zdarzeń |
 
-## Reference · Sygnatury
+## Source locations · Pliki źródłowe
+
+Read exact declarations in these headers or generate Doxygen using [Testing](testing.md). Sygnatury odczytaj w nagłówkach lub wygeneruj Doxygen wg instrukcji testów.
 
 @@inventory@@

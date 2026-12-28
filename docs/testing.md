@@ -46,7 +46,22 @@ Build firmware and run host simulations with the checks below.
 4. Save commit, board, toolchain, serial settings, expected and actual frames,
    [timing traces](driver.md) and pass/fail for each case.
 
+## Troubleshooting
+
+| Symptom | Check first | Next test |
+|---|---|---|
+| No response | Port, ID, 115200 8N2, A/B, reference, DE | Run the [known FC03 read](run.md); probe RX and USART TC |
+| CRC or frame error | Parity, baud, termination, inter-character gap | Capture RX/TX with ModbusSniffer or analyzer; inject a valid frame after a bad one |
+| Timeout/retry | 1 ms tick, response time, final stop bit | Disconnect and reconnect peer; check timeout and next good read |
+| Wrong value or exception 02 | Raw address, FC, map entry, pointer lifetime | Read address 0 and inspect registered value |
+| AVR reset / corrupted data | Stack margin, table sizes, clock | Inspect map/avr-size and measure high-water stack under interrupts |
+| Bridge stale data | Both IDs, UARTs and downstream callback | Change downstream register, disconnect/reconnect, observe upstream cache |
+
+Save the commit, target, toolchain, serial profile, TX/RX bytes and expected/actual value with the failing case.
+
 ## Local CI checks
+
+See [workflow triggers and artifacts](release.md). Run these additional local checks with the target manager dependencies installed. It uses Make and recreates the output directory with `-r` when switching from Ninja.
 
 ```sh
 --8<-- "snippets/verify.inc"

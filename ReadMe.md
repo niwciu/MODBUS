@@ -39,6 +39,7 @@ python3 -m venv .venv
 python -m pip install -r requirements-docs.txt
 python snippets/check.py --integration
 mkdocs build --strict
+python snippets/check_links.py
 mkdocs serve
 ```
 

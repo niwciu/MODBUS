@@ -2,10 +2,18 @@
 from pathlib import Path
 import re
 import subprocess
+from tempfile import TemporaryDirectory
 
-for name in ("master", "slave"):
+for name in ("master", "slave", "write", "driver"):
     subprocess.run(["gcc", "-std=c11", "-Wall", "-Werror", "-Ilib/modbus", "-x", "c",
                     "-fsyntax-only", f"snippets/{name}.inc"], check=True)
+
+subprocess.run(["python3", "snippets/pc_rtu.py", "--dry-run"], check=True)
+with TemporaryDirectory() as out:
+    exe = str(Path(out) / "master_example_test")
+    subprocess.run(["gcc", "-std=c11", "-Wall", "-Werror", "-Ilib/modbus",
+                    "snippets/master_example_test.c", "-o", exe], check=True)
+    subprocess.run([exe], check=True)
 
 for translated in Path("docs").glob("*.pl.md"):
     original = translated.with_name(translated.name.replace(".pl.md", ".md"))
@@ -30,7 +38,7 @@ for project in projects:
 if "--integration" in __import__("sys").argv:
     header = Path("lib/modbus/modbus_config.h").read_text()
     if not re.search(r"#define\s+MODBUS_MASTER_RESP_TIME_OUT_MS\s+1000\b", header):
-        raise SystemExit("Expected b78f143 timeout 1000 ms. Verify the code patch first.")
+        raise SystemExit("Expected documented timeout 1000 ms. Review code and documentation together.")
     if "modbus_RTU_store_byte" not in Path("lib/modbus/modbus_driver_interface.h").read_text():
         raise SystemExit("Missing RX helper")
     for project in projects:

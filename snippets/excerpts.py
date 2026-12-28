@@ -14,13 +14,10 @@ def block(source, start, stop):
 def on_page_markdown(markdown, **kwargs):
     if "@@inventory@@" in markdown:
         sources = sorted(Path("lib/modbus").glob("*.h")) + sorted(Path("examples").glob("*MODBUS*/Core/Inc/main.h"))
-        sections = []
-        for source in sources:
-            lines = [line.strip() for line in source.read_text().splitlines()
-                     if re.match(r"^\s*(?:#define [A-Z]|(?:void |e_modbus_init_t |modbus_master_req_ret_t |const modbus_RTU_driver_struct_t |typedef void ).*\()", line)]
-            if lines:
-                sections.append(f"### `{source.as_posix()}`\n\n```c\n" + "\n".join(lines) + "\n```")
-        markdown = markdown.replace("@@inventory@@", "\n\n".join(sections))
+        import subprocess
+        commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
+        paths = "\n".join(f"- `{source.as_posix()}`" for source in sources)
+        markdown = markdown.replace("@@inventory@@", f"Checkout HEAD: `{commit}` (local edits may exist).\n\n" + paths)
     if "@@subscriptions@@" in markdown:
         calls = [s.strip() for s in Path("lib/modbus/modbus_slave.c").read_text().splitlines()
                  if "slave_RTU_driver->subscribe_" in s and s.strip().endswith(");")]

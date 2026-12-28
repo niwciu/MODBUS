@@ -15,11 +15,20 @@ Expand the map using the loop in `register_modbus_data`. Update EXAMPLE_DATA_QTY
 
 ## Master
 
-Initialize with `modbus_master_init(RTU, 115200, NONE)`. After MODBUS_INIT_OK call `request_sample()` once. Run `update_modbus_master_manager()` in the loop. Use the shared tick from SysTick or TIMER2_COMPA_vect when retaining the demo. Otherwise call `update_modbus_master_timout_timer()` once per ms.
+The following module shows the entire foreground request/response cycle. Connect its 1 ms tick to SysTick or TIMER2_COMPA_vect.
 ```c
 --8<-- "snippets/master.inc"
 ```
-Compile the handler in the executable. Expect sample_ready and 2001 after the reply. Clear the flag after consuming the sample. Queue acceptance only starts the transaction. On queue exhaustion defer work. Inspect PDU arguments or driver failures before retrying. Handle exceptions, timeout and communication errors separately.
+Compile this module into the executable instead of its existing master response handlers. After board setup call `start_master()`; continue only on `MODBUS_INIT_OK`. Call `request_sample()` once per application sample interval, only when `master_sample_pending()` is false and the previous result has been consumed. `master_app_poll()` runs every foreground loop; `master_app_1ms_tick()` runs exactly once per ms (do not duplicate the demo tick). Call the three `master_take_*` functions in the foreground with output pointers. A successful sample is 2001; the error functions return one stored event and clear it. This small example permits one outstanding FC03 request only.
+
+| Queue result | Action |
+|---|---|
+| `MODBUS_MASTER_REQUEST_SENDED_TO_QUEUE` | Await a read/error callback, not success on the wire |
+| `MODBUS_MASTER_FREE_QUEUE_EMPTY_ERROR` | Defer next request; keep servicing the manager |
+| `MODBUS_MASTER_LIB_PDU_REQ_ERROR` | Check arguments, address and data count |
+| `MODBUS_MASTER_LIB_RTU_SEND_ERROR` | Diagnose the driver/RTU path before retrying |
+
+The communication error callback distinguishes CRC/frame errors from timeout using `resp_read_error`; the exception callback reports a valid protocol error from the remote slave. Disconnect the peer and observe timeout; from the PC separately send an out-of-range register request and observe a protocol exception. Never retry a write blindly.
 
 The demo queues a coil read and write together. To write the fresh value schedule the write only after the read callback.
 
