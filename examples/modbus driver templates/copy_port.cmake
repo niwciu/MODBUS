@@ -1,0 +1,18 @@
+# Create a standalone editable port without duplicating the shared STM32 implementation in Git.
+if(NOT EXISTS "${PORT}/driver.cmake" OR NOT EXISTS "${PORT}/modbus_driver_config.h")
+    message(FATAL_ERROR "Set PORT to an example or template driver directory")
+endif()
+if(NOT DEST OR EXISTS "${DEST}")
+    message(FATAL_ERROR "Set DEST to a new port directory")
+endif()
+
+file(READ "${PORT}/driver.cmake" manifest)
+if(manifest MATCHES "stm32[.]cmake")
+    file(COPY "${CMAKE_CURRENT_LIST_DIR}/STM32/" DESTINATION "${DEST}")
+    file(COPY "${PORT}/modbus_driver_config.h" DESTINATION "${DEST}")
+    string(REGEX REPLACE "include[(][^)]*stm32[.]cmake[^)]*[)]" "include(\"\${CMAKE_CURRENT_LIST_DIR}/stm32.cmake\")" manifest "${manifest}")
+    string(REGEX REPLACE "set[(]DRIVER_DEFAULT [^)]*[)]" "set(DRIVER_DEFAULT IRQ_SW)" manifest "${manifest}")
+    file(WRITE "${DEST}/driver.cmake" "${manifest}")
+else()
+    file(COPY "${PORT}/" DESTINATION "${DEST}")
+endif()

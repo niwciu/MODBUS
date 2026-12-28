@@ -1,5 +1,6 @@
 set(COMPILE_OPTIONS
--mmcu=${MMCU} 
+-mmcu=${MMCU}
+-fstack-usage
 -std=gnu99 
 -Os 
 -Wall

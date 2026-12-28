@@ -17,13 +17,15 @@
 #          cmake -S ./ -B Release -G"Ninja" -DCMAKE_BUILD_TYPE=Release
 #          ninja -C Release (optional -V  and -jxx ->xx numnber of cores)
 #############################################################################################################################
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.20)
 
 set(CMAKE_TOOLCHAIN_FILE ../config/STM32/Toolchain-arm-gcc.cmake)
 
-enable_language(ASM)
+project(STM32G474RE_MODBUS_MASTER C ASM)
 
-project(STM32G474RE_MODBUS_MASTER)
+# Modbus configuration
+include(../../lib/modbus/modbus.cmake)
+set(MODBUS_MASTER_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_master" CACHE PATH "Modbus master driver")
 
 set(INCLUDE_DIRS
     Core/Inc
@@ -32,30 +34,20 @@ set(INCLUDE_DIRS
     Drivers/CMSIS/Include
 
     ../src
-    ../../lib/modbus
-    ../../lib/modbus/common
-    ../../lib/modbus/master_internall
+
+
+
     .
 )
 
 set(C_SRCS
     Core/Src/main.c
     Core/Src/core_init.c
-    Core/Src/modbus_driver_interface.c
+
     Core/Src/modbus_master_data_interface.c
     ../src/main_app_master.c
     ../STM32G070RB_MODBUS_SLAVE/Core/Src/syscalls.c
     ../STM32G070RB_MODBUS_SLAVE/Core/Src/sysmem.c
-
-    ../../lib/modbus/master_internall/modbus_master_PDU.c
-    ../../lib/modbus/master_internall/modbus_master_RTU.c
-    ../../lib/modbus/master_internall/modbus_queue.c
-    ../../lib/modbus/master_internall/modbus_master_data_interface_weak.c
-    ../../lib/modbus/common/modbus_RTU.c
-    ../../lib/modbus/common/modbus_crc.c
-    ../../lib/modbus/common/buf_rw.c
-    ../../lib/modbus/common/modbus_PDU_common.c
-    ../../lib/modbus/modbus_master.c
 )
 
 set(ASM_SRCS
@@ -73,4 +65,5 @@ set(MCPU "-mcpu=cortex-m4")
 include(../config/STM32/compiler_flags.cmake)
 
 add_arm_executable(${CMAKE_PROJECT_NAME} ${C_SRCS} ${ASM_SRCS})
+modbus_attach(${CMAKE_PROJECT_NAME}.elf ROLE MASTER)
 arm_link_libraries(${CMAKE_PROJECT_NAME})
