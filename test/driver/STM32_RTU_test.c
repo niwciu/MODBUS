@@ -8,25 +8,110 @@
 static USART_TypeDef usart;
 static TIM_TypeDef timer;
 
-#ifdef MASTER_USE_DMA
-#undef MODBUS_MASTER_USART
-#undef MODBUS_MASTER_TIMER
-#define MODBUS_MASTER_USART (&usart)
-#define MODBUS_MASTER_TIMER (&timer)
-#define USART_IRQ MODBUS_MASTER_USART_IRQHandler
-#define TIMER_IRQ MODBUS_MASTER_TIMER_IRQHandler
-#define get_driver get_master_RTU_driver_interface
-#else
-#undef MODBUS_SLAVE_USART
-#undef MODBUS_SLAVE_TIMER
-#define MODBUS_SLAVE_USART (&usart)
-#define MODBUS_SLAVE_TIMER (&timer)
-#define USART_IRQ MODBUS_SLAVE_USART_IRQHandler
-#define TIMER_IRQ MODBUS_SLAVE_TIMER_IRQHandler
-#define get_driver get_slave_RTU_driver_interface
-#endif
+static GPIO_TypeDef de_port;
+static DMA_TypeDef dma;
+static DMA_Channel_TypeDef channel;
+static DMAMUX_Channel_TypeDef mux;
+static RCC_TypeDef clocks;
+
+#undef MODBUS_USART
+#undef MODBUS_TIMER
+#undef MODBUS_USART_DE_PORT
+#undef MODBUS_USART_HW_DE_PORT
+#undef MODBUS_DMA
+#undef MODBUS_DMA_CHANNEL
+#undef MODBUS_DMAMUX_CHANNEL
+#undef RCC
+#undef NVIC_SetPriority
+#undef NVIC_EnableIRQ
+#define MODBUS_USART (&usart)
+#define MODBUS_TIMER (&timer)
+#define MODBUS_USART_DE_PORT (&de_port)
+#define MODBUS_USART_HW_DE_PORT (&de_port)
+#define MODBUS_DMA (&dma)
+#define MODBUS_DMA_CHANNEL (&channel)
+#define MODBUS_DMAMUX_CHANNEL (&mux)
+#define RCC (&clocks)
+#define NVIC_SetPriority(irq, priority) ((void)0)
+#define NVIC_EnableIRQ(irq) ((void)0)
 
 #include "modbus_driver_interface.c"
+#include TX_SOURCE
+#include DE_SOURCE
+
+static unsigned int completed;
+
+static void tx_done(void)
+{
+    completed++;
+}
+
+static void check_transmit(const modbus_RTU_driver_struct_t *driver)
+{
+    modbus_buf_t bytes[] = {42, 43};
+    driver->subscribe_msg_tx_done_cb(tx_done);
+    modbus_DE_init();
+    modbus_DE_config();
+    modbus_tx_init();
+    modbus_tx_config();
+    driver->send(NULL, 2);
+    driver->send(bytes, 0);
+    assert(0 == usart.TDR);
+    assert(0 == channel.CNDTR);
+    driver->send(bytes, 2);
+#ifdef TEST_SW
+    assert(0 == (usart.CR3 & USART_CR3_DEM));
+    assert(MODBUS_USART_DE_SET_PIN == de_port.BSRR);
+#else
+    assert(0 != (usart.CR3 & USART_CR3_DEM));
+    assert(0 == de_port.BSRR);
+#endif
+#ifdef TEST_DMA
+    assert(MODBUS_USART_TX_RESOURCE == mux.CCR);
+    assert(0 != (usart.CR3 & USART_CR3_DMAT));
+    assert(2 == channel.CNDTR);
+    assert(0 != (channel.CCR & DMA_CCR_EN));
+    MODBUS_DMA_IRQHandler();
+    assert(0 != (channel.CCR & DMA_CCR_EN));
+    dma.ISR = MODBUS_DMA_ISR_TCIF;
+    MODBUS_DMA_IRQHandler();
+    assert(0 == (channel.CCR & DMA_CCR_EN));
+#else
+    assert(0 == (usart.CR3 & USART_CR3_DMAT));
+    assert(42 == usart.TDR);
+    usart.ISR = USART_ISR_TXE_TXFNF;
+    MODBUS_USART_IRQHandler();
+    assert(43 == usart.TDR);
+    MODBUS_USART_IRQHandler();
+#endif
+    assert(0 == completed);
+    assert(0 != (usart.CR1 & USART_CR1_TCIE));
+#ifdef TEST_SW
+    assert(MODBUS_USART_DE_SET_PIN == de_port.BSRR);
+#endif
+    usart.ISR = USART_ISR_TC;
+    MODBUS_USART_IRQHandler();
+    MODBUS_USART_IRQHandler();
+    assert(1 == completed);
+    assert(0 == (usart.CR1 & USART_CR1_TCIE));
+#ifdef TEST_SW
+    assert(MODBUS_USART_DE_RESET_PIN == de_port.BSRR);
+#else
+    assert(0 == de_port.BSRR);
+#endif
+#ifdef TEST_DMA
+    driver->send(bytes, 2);
+    dma.ISR = MODBUS_DMA_ISR_TEIF | MODBUS_DMA_ISR_TCIF;
+    MODBUS_DMA_IRQHandler();
+    MODBUS_USART_IRQHandler();
+    assert(2 == completed);
+    assert(0 == (channel.CCR & DMA_CCR_EN));
+    assert(0 == (usart.CR1 & USART_CR1_TCIE));
+#ifdef TEST_SW
+    assert(MODBUS_USART_DE_RESET_PIN == de_port.BSRR);
+#endif
+#endif
+}
 
 static unsigned int frame_errors;
 static unsigned int timer_events;
@@ -43,10 +128,11 @@ static void timer_callback(void)
 
 int main(void)
 {
-    const modbus_RTU_driver_struct_t *driver = get_driver();
+    const modbus_RTU_driver_struct_t *driver = get_RTU_driver_interface();
     modbus_buf_t data[256] = {0};
     modbus_req_resp_t msg = {.data = data, .len = 0};
 
+    check_transmit(driver);
     assert(17 == get_RTOR_value(1200));
     assert(17916 == get_ARR_value(1200));
     assert(2239 == get_ARR_value(9600));
@@ -56,19 +142,19 @@ int main(void)
     // Simulate a pending byte before the first buffer is armed.
     usart.ISR = USART_ISR_RXNE_RXFNE;
     usart.RDR = 42;
-    USART_IRQ();
+    MODBUS_USART_IRQHandler();
     driver->subscribe_modbus_frame_error_cb(frame_error_callback);
     driver->subscribe_t_1_5_char_expired_cb(timer_callback);
     driver->subscribe_t_3_5_char_expired_cb(timer_callback);
     driver->enable_rcev(&msg);
     for (int i = 0; i < 255; i++)
     {
-        USART_IRQ();
+        MODBUS_USART_IRQHandler();
     }
     assert(0 == frame_errors);
     assert(0 == (timer.CR1 & TIM_CR1_CEN));
     usart.RDR = 99;
-    USART_IRQ();
+    MODBUS_USART_IRQHandler();
     assert(1 == frame_errors);
     assert(255 == msg.len);
     assert(42 == data[0]);
@@ -76,11 +162,11 @@ int main(void)
     assert(0 == data[255]);
 
     usart.ISR = USART_ISR_RTOF;
-    USART_IRQ();
+    MODBUS_USART_IRQHandler();
     assert(1 == timer_events);
     assert(0 != (timer.CR1 & TIM_CR1_CEN));
     timer.SR = TIM_SR_UIF;
-    TIMER_IRQ();
+    MODBUS_TIMER_IRQHandler();
     assert(2 == timer_events);
     return 0;
 }

@@ -1,6 +1,6 @@
 # Sterownik RTU
 
-Zacznij od [portowania](port.md). Porównaj pliki `Core/Src/modbus_driver_interface.c` przykładów master i slave G070RB z `lib/modbus/modbus_driver_interface.h`.
+Porównaj [konfigurację portu](port.md) z `examples/modbus driver templates/STM32/modbus_driver_interface.c`.
 
 - Zwracaj trwałą strukturę `modbus_RTU_driver_struct_t` przez `get_master_RTU_driver_interface()` lub `get_slave_RTU_driver_interface()`. W mostku rozdziel stan RX, timery i callbacki.
 - Zaimplementuj `init`, `send`, `enable_rcev`, `disable_rcev`. Ogranicz zapis do pojemności bufora.

@@ -69,7 +69,7 @@ For a separate Make build, run `python3 target_manager.py -c CI.yaml` from
 the module's `out` directory.
 
 Run `python3 test/driver/check_firmware.py` with GCC, avr-gcc, avr-libc,
-arm-none-eabi-gcc and newlib installed. It links the driver templates, exercises
+arm-none-eabi-gcc and newlib installed. It exercises
 STM32 receive interrupts and the bridge application on the host, then builds
 Debug and Release firmware and checks interrupt symbols and the AVR SRAM reserve.
 Hardware measurements still require a board and an RS-485 transceiver.
@@ -86,10 +86,10 @@ Hardware measurements still require a board and an RS-485 transceiver.
 - Examples use ID 1, 8N2, 9600 baud on AVR and 115200 baud on STM32.
   The bridge uses separate upstream and downstream buses. The same ID can be
   used on both. Assign distinct IRQ handlers when combining driver templates.
-- For a standalone STM32 template select the port-specific configuration in
-  `examples/modbus driver templates`, name it `modbus_master_driver_config.h` or
-  `modbus_slave_driver_config.h`, and compile the matching driver interface.
-  DMA handlers are included in the driver. No separate DMA header is required.
+- See [porting](docs/port.md) for standalone driver folders and
+  [integration](docs/link.md) for CMake options. Run `python3 test/driver/check_config.py`
+  for external integration and `python3 test/driver/check_matrix.py` for the complete
+  Debug and Release port matrix.
 - Run `mkdir -p reports/doxygen && (cd doc && doxygen Doxyfile)` with Graphviz
   installed. Open `reports/doxygen/html/index.html` for the current API.
   The checked-in HTML and CHM are historical snapshots.

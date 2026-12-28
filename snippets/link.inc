@@ -1,4 +1,3 @@
-add_subdirectory(lib/modbus)
-target_sources(firmware PRIVATE Core/Src/modbus_driver_interface.c)
-target_include_directories(firmware PRIVATE Core/Inc)
-target_link_libraries(firmware PRIVATE modbus_lib)
+include(lib/modbus/modbus.cmake)
+set(MODBUS_SLAVE_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_slave" CACHE PATH "Modbus slave driver")
+modbus_attach(firmware ROLE SLAVE)

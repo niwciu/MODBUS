@@ -4,9 +4,18 @@ Keep the [first read](run.md) unchanged. Copy the example next to its original s
 
 ## STM32
 
-Adapt `core_init.c`, the startup vector, CMSIS device, CPU flags and linker memory together. Use the example’s driver pair. Under `examples/modbus driver templates` choose the MCU, role and port. For STM32 copy `modbus_<role>_driver_config_<port>.h` as `modbus_<role>_driver_config.h`. Build the matching `modbus_<role>_driver_interface.c`. DMA is included. Assign distinct IRQs or share a handler. The G070RB bridge uses DMA on master only.
+Keep the board startup, CMSIS, linker script and `core_init.c` together. To create an independent port from the repository root, choose a **new** output directory.
 
-Start with DMA off. Match RCC gates, bus frequencies, port, mode masks, alternate functions, DE polarity and timer IRQ name to the startup file. Enable DMA only after checking channel, request mapping and interrupt ownership.
+```sh
+--8<-- "snippets/copy_port.inc"
+```
+
+Copy the resulting folder into your project. The exporter includes all shared sources. An exported STM32 port starts with IRQ/SW. The original examples retain their [board defaults](targets.md).
+
+1. In `modbus_driver_config.h` match the USART, TX/RX pins, alternate functions, DE pins, RCC gates, clocks, timer and vector names to your board. Check the DMA channel and DMAMUX TX request against the reference manual.
+2. In `driver.cmake` declare `DRIVER_ROLE`, supported `DRIVER_PAIRS` and one `DRIVER_DEFAULT`. Use unique peripheral, vector and pin names in `DRIVER_RESOURCES`. Add mode-specific claims to `DRIVER_RESOURCES_DMA`, `DRIVER_RESOURCES_HW` and `DRIVER_RESOURCES_SW`. Keep these declarations aligned with the header. The G070RB bridge reserves DMA1 Channel2 for master and Channel1 for slave. Channels 2 and 3 share an IRQ.
+3. `stm32.cmake` lists the shared core and private header, one of `modbus_tx_irq.c` / `modbus_tx_dma.c` and one of `modbus_de_sw.c` / `modbus_de_hw.c`. `modbus_driver_private.h` names private functions per port. Keep the getter and `MODBUS_PORT` prefix consistent with the role.
+4. For a different register, LL or HAL implementation, replace the include of `stm32.cmake` with your own absolute `DRIVER_CORE` and `DRIVER_HEADERS` lists based on `${CMAKE_CURRENT_LIST_DIR}`. Use `DRIVER_INCLUDES`, `DRIVER_DEFINES` and `DRIVER_LIBRARIES` for dependencies. For a fixed transport declare just its supported pair and omit `DRIVER_SPLIT`. No central registration is needed.
 
 ## AVR
 
@@ -47,5 +56,3 @@ For a complete working target use the supplied driver template selected above. T
 Before replacing a known working driver, build and run the [bench checklist](testing.md).
 
 [Link your project →](link.md)
-
-G474RE templates implement DMA interrupts locally. Do not include `modbus_dma_it.h`. Run `python3 test/driver/check_firmware.py` to link the templates and check the example firmware before bench tests.

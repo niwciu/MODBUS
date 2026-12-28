@@ -25,9 +25,9 @@ def on_page_markdown(markdown, **kwargs):
             raise ValueError("Check the four slave driver subscriptions")
         markdown = markdown.replace("@@subscriptions@@", "\n".join(calls))
     if "@@table@@" in markdown:
-        driver = "examples/STM32G474RE_MODBUS_SLAVE/Core/Src/modbus_driver_interface.c"
-        table = block(driver, "static const modbus_RTU_driver_struct_t slave_RTU_driver_interface", "};")
-        getter = block(driver, "*get_slave_RTU_driver_interface(void)", "}")
+        driver = "examples/modbus driver templates/STM32/modbus_driver_interface.c"
+        table = block(driver, "static const modbus_RTU_driver_struct_t RTU_driver_interface", "};")
+        getter = block(driver, "*get_RTU_driver_interface(void)", "}")
         markdown = markdown.replace("@@table@@", table + "\n\n" + getter)
     if "@@register@@" in markdown:
         markdown = markdown.replace("@@register@@", block("examples/src/main_app_slave.c", "for (", "}"))

@@ -1,7 +1,6 @@
 # Port the RTU driver
 
-Start with `examples/modbus driver templates/` and compare the relevant
-`Core/Src/modbus_driver_interface.c` in the STM32G070RB master and slave examples.
+Compare the [port configuration](port.md) with `examples/modbus driver templates/STM32/modbus_driver_interface.c`.
 
 - Return a persistent `modbus_RTU_driver_struct_t` through
   `get_master_RTU_driver_interface()` or `get_slave_RTU_driver_interface()`.

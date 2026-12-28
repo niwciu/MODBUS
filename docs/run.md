@@ -10,13 +10,13 @@ Install CMake 3.20+, Ninja and arm-none-eabi-gcc with newlib. Run at the reposit
 ```sh
 --8<-- "snippets/build.inc"
 ```
-Open the generated ELF in the debugger. Select STM32G474RE and ST-LINK/SWD. Check the board, program and verify the image, reset and stop in `main_app_slave`. Resume before sending traffic. Breakpoints distort timing.
+The default is SLAVE, IRQ TX and hardware DE. Check **Current configuration** before wiring. Open the generated ELF in the debugger. Select STM32G474RE and ST-LINK/SWD. Check the board, program and verify the image, reset and stop in `main_app_slave`. Resume before sending traffic. Breakpoints distort timing.
 
 For ATmega328P select [the AVR build](testing.md). Check 16 MHz, PD2 direction and 9600 baud. Measure stack margin under load before deployment.
 
 ## First read
 
-Follow `Core/Inc/modbus_driver_config.h`. Connect USART3 PB10 TX, PB11 RX and PB14 DE through a compatible RS-485 transceiver to the test adapter. Use 115200 8N2 for this example (NONE sets USART_CR2_STOP_1).
+Follow `Drivers/modbus_slave/modbus_driver_config.h`. Connect USART3 PB10 TX, PB11 RX and PB14 DE through a compatible RS-485 transceiver to the test adapter. Use 115200 8N2 for this example (NONE sets USART_CR2_STOP_1).
 <div class="bus"><span>115200 · NONE · ID 1</span><b>→</b><span>FC03 · 0 · qty 1</span><b>→</b><span>2001 · 0x07D1</span></div>
 Expected value before writes. If silent, probe RX and DE, check the ID and use raw address 0. Change `hreg_data[0]` in the initializer in `examples/src/main_app_slave.c` to 2002, rebuild and repeat.
 

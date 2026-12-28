@@ -2,6 +2,12 @@
 
 **Publication requires maintainer approval. Physical HIL is a future, non-blocking step.**
 
+## Migrate driver selection to CMake
+
+1. Keep the public API, data and application callbacks. Remove the previous driver implementations and manually enumerated library sources from the target.
+2. [Copy the port](port.md) and transfer board settings into `modbus_driver_config.h`. Replace `MASTER_USE_DMA` and `SLAVE_USE_DMA` with IRQ/DMA selection and `*_USART_DE_HW_CONTROLL` with SW/HW. The old macros no longer select sources.
+3. [Attach the target](link.md) with CMake 3.20+. On G474 check DMAMUX TX requests for USART1–3 and UART4–5 (25, 27, 29, 31, 33). Check the [mode-specific DE pins](targets.md) before wiring. The G070 bridge slave uses DMA1 Channel1 when DMA is selected.
+
 ## Migrate an existing application
 
 1. Replace library references to `src` with `lib/modbus` in build files,

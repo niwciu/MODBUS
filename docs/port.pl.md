@@ -4,9 +4,18 @@ Zachowaj [pierwszy odczyt](run.md). Skopiuj przykład obok oryginału, aby zacho
 
 ## STM32
 
-Dostosuj łącznie `core_init.c`, wektory startowe, urządzenie CMSIS, flagi CPU i pamięć linkera. Użyj pary plików sterownika z przykładu. W `examples/modbus driver templates` wybierz MCU, rolę i port. Dla STM32 skopiuj `modbus_<rola>_driver_config_<port>.h` jako `modbus_<rola>_driver_config.h`. Kompiluj odpowiedni `modbus_<rola>_driver_interface.c`. DMA jest częścią sterownika. Rozdziel IRQ lub użyj wspólnego handlera. Mostek G070RB używa DMA tylko dla mastera.
+Zachowaj razem startup płytki, CMSIS, skrypt linkera oraz `core_init.c`. Aby utworzyć samodzielny port, wskaż **nowy** katalog wynikowy i wykonaj w katalogu repozytorium
 
-Zacznij bez DMA. Uzgodnij bramki RCC, częstotliwości, port, maski trybu, funkcje alternatywne, polaryzację DE i nazwę IRQ timera z wektorem startowym. DMA włącz po sprawdzeniu kanału, mapowania żądań i obsługi przerwań.
+```sh
+--8<-- "snippets/copy_port.inc"
+```
+
+Skopiuj wynikowy folder do projektu. Eksport obejmuje wszystkie wspólne źródła. Wyeksportowany port STM32 startuje z IRQ/SW. Gotowe przykłady zachowują [ustawienia płytek](targets.md).
+
+1. W `modbus_driver_config.h` dopasuj USART, piny TX/RX, funkcje alternatywne, piny DE, bramki RCC, zegary, timer i nazwy wektorów. Sprawdź kanał DMA i numer żądania TX w DMAMUX.
+2. W `driver.cmake` określ `DRIVER_ROLE`, obsługiwane `DRIVER_PAIRS` oraz jeden `DRIVER_DEFAULT`. W `DRIVER_RESOURCES` wpisz unikalne nazwy peryferiów, wektorów i pinów. Zasoby zależne od trybu umieść w `DRIVER_RESOURCES_DMA`, `DRIVER_RESOURCES_HW` i `DRIVER_RESOURCES_SW`. Uzgodnij je z nagłówkiem. Mostek G070RB używa DMA1 Channel2 dla mastera i Channel1 dla slave’a. Kanały 2 i 3 współdzielą IRQ.
+3. `stm32.cmake` określa rdzeń, prywatny nagłówek, jeden plik TX (`modbus_tx_irq.c` lub `modbus_tx_dma.c`) i jeden DE (`modbus_de_sw.c` lub `modbus_de_hw.c`). W `modbus_driver_private.h` nazwy prywatnych funkcji zależą od portu. Dopasuj getter i prefiks `MODBUS_PORT` do roli.
+4. Dla własnej implementacji rejestrowej, LL lub HAL zastąp dołączenie `stm32.cmake` listami `DRIVER_CORE` i `DRIVER_HEADERS` ze ścieżkami opartymi na `${CMAKE_CURRENT_LIST_DIR}`. Zależności podaj w `DRIVER_INCLUDES`, `DRIVER_DEFINES` i `DRIVER_LIBRARIES`. Dla stałego transportu zadeklaruj jedną obsługiwaną parę i pomiń `DRIVER_SPLIT`. Nie trzeba zmieniać centralnego CMake.
 
 ## AVR
 
@@ -47,5 +56,3 @@ Dla kompletnego działającego targetu użyj wskazanego wcześniej dostarczonego
 Przed wymianą działającego sterownika zbuduj nowy i wykonaj [listę testów sprzętowych](testing.md).
 
 [Dołącz bibliotekę →](link.md)
-
-Szablony G474RE obsługują przerwania DMA lokalnie. Pomiń `modbus_dma_it.h`. Przed próbami na sprzęcie uruchom `python3 test/driver/check_firmware.py`, aby połączyć szablony i sprawdzić firmware przykładów.

@@ -29,9 +29,11 @@ for project in projects:
     call = row.split("`")[1]
     if call not in (project / "Core/Src/main.c").read_text():
         raise SystemExit(f"Review entry point for {project.name}")
-    configs = list((project / "Core/Inc").glob("*driver_config.h"))
+    configs = list((project / "Drivers").glob("modbus_*/modbus_driver_config.h"))
+    if len(configs) != (2 if project.name.endswith("_BRIDGE") else 1):
+        raise SystemExit(f"Check port directories for {project.name}")
     for config in configs:
-        for port in re.findall(r"#define MODBUS_(?:MASTER|SLAVE)_USART +\((USART\d)\)", config.read_text()):
+        for port in re.findall(r"#define MODBUS_USART +\((USART\d)\)", config.read_text()):
             if port not in row:
                 raise SystemExit(f"Review UART for {project.name}")
 

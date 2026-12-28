@@ -2,6 +2,7 @@
 
 ## Niewydane
 
+- Dodano wybór ról, TX i DE w CMake, osobne manifesty portów i testy wszystkich par. Zobacz [migrację](migration.md).
 - Dodano ścieżkę integracji PL/EN, wykaz plików i plan testów sprzętowych.
 - Dodano kontrole dokumentacji i osobne próby Pages i Release bez publikacji.
 
