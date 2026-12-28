@@ -35,13 +35,14 @@ TEST_TEAR_DOWN(master_RTU_init_test)
     /* Cleanup after every test */
 }
 
-TEST(master_RTU_init_test, WhenModbusMasterInitInUnknownModeThenRtuReqAndRespBuffersAreNotRegistered)
+TEST(master_RTU_init_test, GivenInitializedMasterWhenModeIsInvalidThenBuffersArePreserved)
 {
-    modbus_master_init(UNKNOWN_MODE, valid_baud, valid_parity);
+    TEST_ASSERT_EQUAL(MODBUS_INIT_OK, modbus_master_init(RTU, valid_baud, valid_parity));
+    TEST_ASSERT_EQUAL(MODBUS_INIT_INVALID_ARG_ERR, modbus_master_init(UNKNOWN_MODE, valid_baud, valid_parity));
     for (int i = 0; i < MODBUS_MASTER_MAX_MSG_QUEUE_ITEMS; i++)
     {
-        TEST_ASSERT_NULL(modbus_msg[i].req.data);
-        TEST_ASSERT_NULL(modbus_msg[i].resp.data);
+        TEST_ASSERT_EQUAL_PTR(master_RTU_req_buf[i], modbus_msg[i].req.data);
+        TEST_ASSERT_EQUAL_PTR(master_RTU_resp_buf[i], modbus_msg[i].resp.data);
     }
 }
 

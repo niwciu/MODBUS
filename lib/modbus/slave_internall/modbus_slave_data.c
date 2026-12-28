@@ -121,8 +121,8 @@ modbus_ret_t get_register_state(modbus_reg_t **reg_tab_ptr, modbus_adr_t reg_adr
  * @param holding_reg_adr Address of the holding register to set.
  * @param hreg_val Value to set for the holding register.
  * @return modbus_ret_t Returns RET_OK if successful, otherwise RET_ERROR.
- * @retval - RET_OK - set requested value succesfull
- * @retval - RET_ERROR - no data registered in holding register tab
+ * @retval RET_OK - set requested value succesfull
+ * @retval RET_ERROR - no data registered in holding register tab
  */
 modbus_ret_t set_register_value(modbus_reg_t **hreg_tab_ptr, modbus_adr_t holding_reg_adr, modbus_reg_t hreg_val)
 {

@@ -1,5 +1,5 @@
 /**
- * @file modbus_manager.c
+ * @file modbus_queue.c
  * @brief Implementation file for Modbus message queue management.
  *
  * This file implements functions declared in modbus_queue.h for managing a Modbus message queue.
@@ -26,7 +26,7 @@
  */
 void modbus_queue_init(modbus_queue_t *q)
 {
-    if(q!= NULL)
+    if (q != NULL)
     {
         q->head = 0;
         q->tail = 0;

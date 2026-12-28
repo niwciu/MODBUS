@@ -22,6 +22,7 @@ volatile const modbus_buf_t *mock_master_tx_buf_ptr = mock_master_tx_buf;
 modbus_req_resp_t *mock_master_rx_msg_ptr = NULL;
 
 driver_init_status_t mock_master_USART = {0, NONE, INIT_UNKNOWN, IRQ_DISABLED, IRQ_DISABLED};
+bool mock_master_sync_tx = false;
 USART_Tx_status_t master_USART_Tx_status = USART_IDLE;
 
 static void master_usart_init(baud_t baud, parity_t parity);
@@ -61,6 +62,10 @@ static void master_usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_si
     mock_master_tx_buf_ptr = tx_msg;
     master_USART_Tx_status = USART_SENDING_DATA;
     mock_master_USART.Tx_IRQ = IRQ_ENABLED;
+    if (mock_master_sync_tx)
+    {
+        mock_master_msg_tx_done_cb();
+    }
 }
 static void master_enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf)
 {

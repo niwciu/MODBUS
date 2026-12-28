@@ -24,6 +24,7 @@ timer_state_t mock_3_5_char_timer = TIMER_INACTIVE;
 
 modbus_req_resp_t *rx_msg = NULL;
 
+bool mock_slave_sync_tx = false;
 USART_Tx_status_t slave_USART_Tx_status = USART_IDLE;
 modbus_buf_t mock_slave_tx_buffer[MODBUS_RTU_BUFFER_SIZE];
 volatile const modbus_buf_t *mock_slave_tx_buffer_ptr;
@@ -67,6 +68,10 @@ static void slave_usart_send(volatile const modbus_buf_t *tx_msg, volatile modbu
     }
     mock_slave_tx_buffer_ptr = tx_msg;
     slave_USART_Tx_status = USART_SENDING_DATA;
+    if (mock_slave_sync_tx)
+    {
+        mock_msg_tx_done_cb();
+    }
 }
 static void slave_enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf)
 {

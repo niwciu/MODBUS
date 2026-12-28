@@ -1,5 +1,5 @@
 /**
- * @file modbus_data.h
+ * @file modbus_slave_data.h
  * @brief Header file for Modbus data handling.
  *
  * This header file defines structures and functions related to Modbus data handling,

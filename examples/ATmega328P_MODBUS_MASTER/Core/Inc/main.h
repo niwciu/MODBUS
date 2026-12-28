@@ -2,7 +2,7 @@
 
 #include <avr/io.h>
 
-#define SLAVE_ADDRES_EXAMPLE_NODE 0x02
+#define SLAVE_ADDRES_EXAMPLE_NODE 0x01
 #define READ_COIL_ADR             1
 #define READ_HREG_ADR             1
 #define WRITE_COIL_ADR            0

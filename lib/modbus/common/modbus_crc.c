@@ -45,7 +45,7 @@ static const uint16_t CRC_loock_up_table[] =
  * @param data_buf_len Length of the data buffer in bytes.
  * @return uint16_t Computed CRC-16 value.
  */
-uint16_t calculate_CRC(volatile uint8_t *data_buf, uint32_t data_buf_len)
+uint16_t calculate_CRC(volatile const uint8_t *data_buf, uint32_t data_buf_len)
 {
     uint16_t CRC = 0xFFFF;
     // uint8_t idx;

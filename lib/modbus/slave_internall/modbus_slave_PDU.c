@@ -72,10 +72,10 @@ static const modbus_function_mapper_t modbus_slave_function_mapper[] = {
  *
  * @param rx_msg Pointer to the Modbus message structure containing the request and response data.
  * @return modbus_ret_t Status of the request parsing and response preparation.
- *         @retval - RET_OK if the request was parsed and response prepared successfully.
- *         @retval - RET_NULL_PTR_ERROR if rx_msg, rx_msg->req.data, or rx_msg->resp.data is NULL.
- *         @retval - RET_ERROR_UNKNOWN_MAPPER_FUN_CODE if an unsupported function code is detected.
- *         @retval - RET_ERROR If an error occurred during validation or handling.
+ *         @retval RET_OK if the request was parsed and response prepared successfully.
+ *         @retval RET_NULL_PTR_ERROR if rx_msg, rx_msg->req.data, or rx_msg->resp.data is NULL.
+ *         @retval RET_ERROR_UNKNOWN_MAPPER_FUN_CODE if an unsupported function code is detected.
+ *         @retval RET_ERROR If an error occurred during validation or handling.
  */
 modbus_ret_t parse_master_request_and_prepare_resp(modbus_msg_t *rx_msg)
 {
@@ -117,8 +117,8 @@ modbus_ret_t parse_master_request_and_prepare_resp(modbus_msg_t *rx_msg)
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the read coils operation.
- *         - @retval - RET_OK Operation successful.
- *         - @retval - RET_ERROR If an error occurred during validation or handling.
+ *         - @retval RET_OK Operation successful.
+ *         - @retval RET_ERROR If an error occurred during validation or handling.
  */
 static modbus_ret_t modbus_slave_read_coils(modbus_msg_t *modbus_msg)
 {
@@ -142,8 +142,8 @@ static modbus_ret_t modbus_slave_read_coils(modbus_msg_t *modbus_msg)
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the read coils service operation.
- *         - @retval - RET_OK Operation successful.
- *         - @retval - RET_ERROR If an error occurred during the read operation.
+ *         - @retval RET_OK Operation successful.
+ *         - @retval RET_ERROR If an error occurred during the read operation.
  */
 static modbus_ret_t handle_slave_read_coil_service(modbus_msg_t *modbus_msg)
 {
@@ -177,8 +177,8 @@ static modbus_ret_t handle_slave_read_coil_service(modbus_msg_t *modbus_msg)
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the read operation.
- *         @retval - RET_OK if all requested discrete inputs were read successfully.
- *         @retval - RET_ERROR if there was an error during the read operation.
+ *         @retval RET_OK if all requested discrete inputs were read successfully.
+ *         @retval RET_ERROR if there was an error during the read operation.
  */
 
 static modbus_ret_t modbus_slave_read_discrete_inputs(modbus_msg_t *modbus_msg)
@@ -204,8 +204,8 @@ static modbus_ret_t modbus_slave_read_discrete_inputs(modbus_msg_t *modbus_msg)
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the read operation.
- *         @retval - RET_OK if all requested discrete inputs were read successfully.
- *         @retval - RET_ERROR if there was an error during the read operation.
+ *         @retval RET_OK if all requested discrete inputs were read successfully.
+ *         @retval RET_ERROR if there was an error during the read operation.
  */
 
 static modbus_ret_t handle_slave_read_discrete_inputs_service(modbus_msg_t *modbus_msg)
@@ -242,8 +242,8 @@ static modbus_ret_t handle_slave_read_discrete_inputs_service(modbus_msg_t *modb
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the read operation.
- *         @retval - RET_OK if all requested holding registers were read successfully.
- *         @retval - RET_ERROR if there was an error during the read operation.
+ *         @retval RET_OK if all requested holding registers were read successfully.
+ *         @retval RET_ERROR if there was an error during the read operation.
  */
 
 static modbus_ret_t modbus_slave_read_holding_reg(modbus_msg_t *modbus_msg)
@@ -268,8 +268,8 @@ static modbus_ret_t modbus_slave_read_holding_reg(modbus_msg_t *modbus_msg)
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the read operation.
- *         @retval - RET_OK if all requested holding registers were read successfully.
- *         @retval - RET_ERROR if there was an error during the read operation.
+ *         @retval RET_OK if all requested holding registers were read successfully.
+ *         @retval RET_ERROR if there was an error during the read operation.
  */
 
 static modbus_ret_t handle_slave_read_holding_reg_service(modbus_msg_t *modbus_msg)
@@ -307,8 +307,8 @@ static modbus_ret_t handle_slave_read_holding_reg_service(modbus_msg_t *modbus_m
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the read operation.
- *         @retval - RET_OK if all requested input registers were read successfully.
- *         @retval - RET_ERROR if there was an error during the read operation.
+ *         @retval RET_OK if all requested input registers were read successfully.
+ *         @retval RET_ERROR if there was an error during the read operation.
  */
 
 static modbus_ret_t modbus_slave_read_input_reg(modbus_msg_t *modbus_msg)
@@ -334,8 +334,8 @@ static modbus_ret_t modbus_slave_read_input_reg(modbus_msg_t *modbus_msg)
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the read operation.
- *         @retval - RET_OK if all requested input registers were read successfully.
- *         @retval - RET_ERROR if there was an error during the read operation.
+ *         @retval RET_OK if all requested input registers were read successfully.
+ *         @retval RET_ERROR if there was an error during the read operation.
  */
 static modbus_ret_t handle_slave_read_input_reg_service(modbus_msg_t *modbus_msg)
 {
@@ -370,8 +370,8 @@ static modbus_ret_t handle_slave_read_input_reg_service(modbus_msg_t *modbus_msg
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the write operation.
- * @retval - RET_OK if the write operation was successful.
- * @retval - RET_ERROR if there was an error during the write operation.
+ * @retval RET_OK if the write operation was successful.
+ * @retval RET_ERROR if there was an error during the write operation.
  */
 static modbus_ret_t modbus_slave_write_single_coil(modbus_msg_t *modbus_msg)
 {
@@ -528,8 +528,8 @@ static modbus_ret_t modbus_slave_write_single_reg(modbus_msg_t *modbus_msg)
  *
  * @param modbus_msg Pointer to the Modbus message structure containing the request data.
  * @return Status of the write operation:
- *         - @retval - RET_OK if the register was successfully written.
- *         - @retval - RET_ERROR if an error occurred during the write operation.
+ *         - @retval RET_OK if the register was successfully written.
+ *         - @retval RET_ERROR if an error occurred during the write operation.
  */
 static modbus_ret_t handle_slave_write_single_reg_service(modbus_msg_t *modbus_msg)
 {
@@ -559,8 +559,8 @@ static modbus_ret_t handle_slave_write_single_reg_service(modbus_msg_t *modbus_m
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the write operation.
- *         @retval - RET_OK if all holding registers were written successfully.
- *         @retval - RET_ERROR if there was an error during the write process.
+ *         @retval RET_OK if all holding registers were written successfully.
+ *         @retval RET_ERROR if there was an error during the write process.
  */
 static modbus_ret_t modbus_slave_write_multiple_reg(modbus_msg_t *modbus_msg)
 {
@@ -586,8 +586,8 @@ static modbus_ret_t modbus_slave_write_multiple_reg(modbus_msg_t *modbus_msg)
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request and response data.
  * @return modbus_ret_t Status of the write operation.
- *         @retval - RET_OK if all holding registers were written successfully.
- *         @retval - RET_ERROR if there was an error during the write process.
+ *         @retval RET_OK if all holding registers were written successfully.
+ *         @retval RET_ERROR if there was an error during the write process.
  */
 static modbus_ret_t handle_slave_write_multiple_reg_service(modbus_msg_t *modbus_msg)
 {
@@ -640,8 +640,8 @@ static void set_exception_code_resp(modbus_msg_t *modbus_msg, modbus_exception_c
  * @param last_ret_val Last return value from the preceding operation.
  * @param byte_cnt Number of bytes to be included in the response.
  * @return modbus_ret_t Status of the operation.
- *         - @retval - RET_OK If the operation succeeded and the response length was updated.
- *         - @retval - RET_ERROR If there was an error and the response length could not be updated.
+ *         - @retval RET_OK If the operation succeeded and the response length was updated.
+ *         - @retval RET_ERROR If there was an error and the response length could not be updated.
  */
 static modbus_ret_t update_msg_len_and_ret_status(modbus_msg_t *modbus_msg, modbus_ret_t last_ret_val, modbus_byte_count_t byte_cnt)
 {
@@ -666,8 +666,8 @@ static modbus_ret_t update_msg_len_and_ret_status(modbus_msg_t *modbus_msg, modb
  * @param max_read_data_qty Maximum allowable data quantity for the read operation.
  * @param app_data_qty Application-specific data quantity related to the operation.
  * @return modbus_ret_t Status of the read request data correctness check.
- *         - @retval - RET_OK If the request data is valid and within allowable ranges.
- *         - @retval - RET_ERROR If the request data is invalid, with an appropriate exception
+ *         - @retval RET_OK If the request data is valid and within allowable ranges.
+ *         - @retval RET_ERROR If the request data is invalid, with an appropriate exception
  *           code set in the response.
  */
 static modbus_ret_t check_read_req_data_correctness(modbus_msg_t *modbus_msg, modbus_data_qty_t max_read_data_qty, modbus_data_qty_t app_data_qty)
@@ -680,7 +680,7 @@ static modbus_ret_t check_read_req_data_correctness(modbus_msg_t *modbus_msg, mo
         set_exception_code_resp(modbus_msg, MODBUS_ILLEGAL_DATA_VALUE_ERROR);
         status = RET_ERROR;
     }
-    else if (((adr + data_qty) > app_data_qty))
+    else if (((uint32_t)adr + data_qty) > app_data_qty)
     {
         set_exception_code_resp(modbus_msg, MODBUS_ILLEGAL_DATA_ADDRESS_ERROR);
         status = RET_ERROR;
@@ -705,8 +705,8 @@ static modbus_ret_t check_read_req_data_correctness(modbus_msg_t *modbus_msg, mo
  * @param max_write_data_qty Maximum allowable data quantity for the write operation.
  * @param app_data_qty Application-specific data quantity related to the operation.
  * @return modbus_ret_t Status of the write request data correctness check.
- *         - @retval - RET_OK If all checks pass successfully.
- *         - @retval - RET_ERROR If any check fails, with an appropriate exception code set in the response.
+ *         - @retval RET_OK If all checks pass successfully.
+ *         - @retval RET_ERROR If any check fails, with an appropriate exception code set in the response.
  */
 static modbus_ret_t check_write_req_data_correctness(modbus_msg_t *modbus_msg, modbus_data_qty_t max_write_data_qty, modbus_data_qty_t app_data_qty)
 {
@@ -736,8 +736,8 @@ static modbus_ret_t check_write_req_data_correctness(modbus_msg_t *modbus_msg, m
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request data.
  * @return modbus_ret_t Status of the byte count correctness check.
- *         - @retval - RET_OK If the byte count matches the expected size.
- *         - @retval - RET_ERROR If the byte count does not match the expected size,
+ *         - @retval RET_OK If the byte count matches the expected size.
+ *         - @retval RET_ERROR If the byte count does not match the expected size,
  *           and an exception code is set in the response.
  */
 static modbus_ret_t check_write_req_byte_count_correctness(modbus_msg_t *modbus_msg)
@@ -766,8 +766,8 @@ static modbus_ret_t check_write_req_byte_count_correctness(modbus_msg_t *modbus_
  *
  * @param modbus_msg Pointer to the Modbus message structure containing request data.
  * @return modbus_ret_t Status of the byte count correctness check.
- *         - @retval - RET_OK If the byte count matches the expected size.
- *         - @retval - RET_ERROR If the byte count does not match the expected size,
+ *         - @retval RET_OK If the byte count matches the expected size.
+ *         - @retval RET_ERROR If the byte count does not match the expected size,
  *           and an exception code is set in the response.
  */
 static modbus_ret_t check_write_req_reg_byte_count_correctness(modbus_msg_t *modbus_msg)
@@ -797,8 +797,8 @@ static modbus_ret_t check_write_req_reg_byte_count_correctness(modbus_msg_t *mod
  * @param coil_din_qty Number of coils or discrete inputs to set.
  * @param data_tab Pointer to the array of coil or discrete input data structures.
  * @return modbus_ret_t Status of the operation.
- *         @retval - RET_OK if all coil/discrete input states were set successfully.
- *         @retval - RET_ERROR if there was an error during the setting process.
+ *         @retval RET_OK if all coil/discrete input states were set successfully.
+ *         @retval RET_ERROR if there was an error during the setting process.
  */
 static modbus_ret_t set_coil_din_value_from_modbus_msg(volatile const modbus_buf_t *data_state_ptr, modbus_adr_t start_adr, modbus_data_qty_t coil_din_qty, modbus_coil_disin_t **data_tab)
 {

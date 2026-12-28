@@ -22,7 +22,7 @@
 # 			1. make ccr -> code coverage report generation 
 # 
 #############################################################################################################################
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.13)
 
 project (modbus_test C)
 
@@ -31,7 +31,7 @@ add_subdirectory(../unity unity)
 set(CUSTOM_TARGETS_FILE_DIR ./custom_targets.cmake)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(CMAKE_C_FLAGS  "${CMAKE_CXX_FLAGS} -Wall -Wextra")
+set(CMAKE_C_FLAGS  "${CMAKE_C_FLAGS} -Wall -Wextra")
 if ("${CMAKE_C_COMPILER_ID}" STREQUAL "GNU")
 	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fdiagnostics-color=always")
 elseif ("${CMAKE_C_COMPILER_ID}" STREQUAL "Clang")
@@ -68,6 +68,8 @@ set(SRCS
 
 set(TEST_SRCS
     modbus_test_main.c
+	modbus_RTU_regression_test.c
+	modbus_RTU_regression_test_runner.c
     master_PDU_req_test_runner.c
     master_PDU_req_test.c
 	master_PDU_read_test_runner.c
@@ -123,3 +125,12 @@ add_executable(${PROJECT_NAME} ${SRCS} ${TEST_SRCS})
 
 target_compile_options(${PROJECT_NAME} PRIVATE -fprofile-arcs -ftest-coverage)
 target_link_options(${PROJECT_NAME} PRIVATE -fprofile-arcs)
+
+enable_testing()
+add_test(NAME modbus_unity COMMAND modbus_test -v)
+
+option(MODBUS_SANITIZERS "Enable ASan and UBSan for the library and application tests" OFF)
+if(MODBUS_SANITIZERS)
+    target_compile_options(${PROJECT_NAME} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    target_link_options(${PROJECT_NAME} PRIVATE -fsanitize=address,undefined)
+endif()

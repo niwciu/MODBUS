@@ -14,7 +14,7 @@
  * @version 1.0.0
  * @date 2024-05-07
  * @author niwciu
- * @contact niwciu@gmail.com
+ * Contact: niwciu@gmail.com
  *
  * @copyright Copyright (c) 2024
  */
@@ -31,6 +31,7 @@ extern "C"
 
 /// Modbus RTU buffer size specification
 #define MODBUS_RTU_BUFFER_SIZE 256U
+#define MODBUS_CRC_LEN 2U
 
 /// Maximum length of Modbus PDU
 #define MODBUS_PDU_MAX_LEN 253U
@@ -156,7 +157,6 @@ extern "C"
         MODBUS_FLAG_UNKNOWN, /**< Flag status is unknown */
     } modbus_status_flag_t;
 
-
     typedef uint16_t modbus_data_t;
     typedef uint8_t modbus_req_t;
     typedef uint8_t modbus_byte_count_t;
@@ -232,10 +232,10 @@ extern "C"
      */
     typedef struct
     {
-        modbus_fun_code_t fun_code;     /**< Modbus function code. */
-        modbus_adr_t adr;               /**< Address of the Modbus object to read/write. */
-        modbus_data_qty_t obj_qty;      /**< Quantity of Modbus data objects to read/write. */
-        modbus_device_ID_t slave_ID;    /**< ID of the Modbus slave device. */
+        modbus_fun_code_t fun_code;  /**< Modbus function code. */
+        modbus_adr_t adr;            /**< Address of the Modbus object to read/write. */
+        modbus_data_qty_t obj_qty;   /**< Quantity of Modbus data objects to read/write. */
+        modbus_device_ID_t slave_ID; /**< ID of the Modbus slave device. */
         union {
             modbus_coil_disin_t coil_2_write; /**< Single coil value to write. */
             modbus_reg_t reg_2_write;         /**< Single register value to write. */

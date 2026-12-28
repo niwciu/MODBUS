@@ -30,7 +30,10 @@ static void update_modbus_data(void);
 
 void main_app_master(baud_t baud)
 {
-    modbus_master_init(RTU, baud, NONE);
+    if (MODBUS_INIT_OK != modbus_master_init(RTU, baud, NONE))
+    {
+        return;
+    }
 
     while (1)
     {

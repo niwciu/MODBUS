@@ -7,7 +7,7 @@
  *        USART3: PB10=TX (AF4), PB11=RX (AF4), PB14=DE (AF4)
  *        TIM15: APB2
  *        DMA1_Channel1 via DMAMUX1_Channel0, USART3_TX resource=55
- *        NOTE: USART3 and USART4 share IRQ (USART3_4_IRQHandler). If only one
+ *        NOTE: USART3 and USART4 share IRQ (USART3_USART4_LPUART1_IRQHandler). If only one
  *        is used in the project the handler dispatches to a single USART.
 
  * @version 0.0.1
@@ -34,7 +34,7 @@
 #define MODBUS_SLAVE_USART_CLK_EN (RCC_APBENR1_USART3EN)
 #define MODBUS_SLAVE_USART_CLK_FREQ 64000000UL
 #define MODBUS_SLAVE_USART_IRQN USART3_4_IRQn
-#define MODBUS_SLAVE_USART_IRQHandler USART3_4_IRQHandler
+#define MODBUS_SLAVE_USART_IRQHandler USART3_USART4_LPUART1_IRQHandler
 #define MODBUS_SLAVE_USART_IRQ_PRIORITY 10
 
 #if SLAVE_USE_DMA == ON

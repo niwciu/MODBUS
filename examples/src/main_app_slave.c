@@ -34,7 +34,10 @@ static void update_LED(void);
 void main_app_slave(baud_t baud)
 {
     LED_init();
-    modbus_slave_init(RTU, baud, NONE, Slave_ID);
+    if (MODBUS_INIT_OK != modbus_slave_init(RTU, baud, NONE, Slave_ID))
+    {
+        return;
+    }
     register_modbus_data();
 
     while (1)

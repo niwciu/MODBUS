@@ -7,9 +7,9 @@
  *        USART4: PA0=TX (AF4), PA1=RX (AF4), PB3=DE (AF4)
  *        TIM15: APB2
  *        DMA1_Channel4 via DMAMUX1_Channel3, USART4_TX resource=57
- *        NOTE: USART3 and USART4 share IRQ (USART3_4_IRQHandler). If only one
+ *        NOTE: USART3 and USART4 share IRQ (USART3_USART4_LPUART1_IRQHandler). If only one
  *        is used in the project the handler dispatches to a single USART.
- *        NOTE: DMA1_Channel4 IRQ is shared (DMA1_Ch4_7_DMAMUX1_OVR_IRQHandler).
+ *        NOTE: DMA1_Channel4 IRQ is shared (DMA1_Channel4_5_6_7_DMAMUX_DMA2_Channel1_2_3_4_5_IRQHandler).
 
  * @version 0.0.1
  * @date 2025-08-31
@@ -35,13 +35,13 @@
 #define MODBUS_SLAVE_USART_CLK_EN (RCC_APBENR1_USART4EN)
 #define MODBUS_SLAVE_USART_CLK_FREQ 64000000UL
 #define MODBUS_SLAVE_USART_IRQN USART3_4_IRQn
-#define MODBUS_SLAVE_USART_IRQHandler USART3_4_IRQHandler
+#define MODBUS_SLAVE_USART_IRQHandler USART3_USART4_LPUART1_IRQHandler
 #define MODBUS_SLAVE_USART_IRQ_PRIORITY 10
 
 #if SLAVE_USE_DMA == ON
 #define MODBUS_SLAVE_DMA DMA1
 #define MODBUS_SLAVE_DMA_IRQN DMA1_Ch4_7_DMAMUX1_OVR_IRQn
-#define MODBUS_SLAVE_DMA_IRQHandler DMA1_Ch4_7_DMAMUX1_OVR_IRQHandler
+#define MODBUS_SLAVE_DMA_IRQHandler DMA1_Channel4_5_6_7_DMAMUX_DMA2_Channel1_2_3_4_5_IRQHandler
 #define MODBUS_SLAVE_DMA_chanel DMA1_Channel4
 #define MODBUS_SLAVE_DMA_ISR_TCIF DMA_ISR_TCIF4
 #define MODBUS_SLAVE_DMA_ISR_TEIF DMA_ISR_TEIF4

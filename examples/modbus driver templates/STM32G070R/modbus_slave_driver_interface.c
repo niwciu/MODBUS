@@ -13,13 +13,12 @@
 
 #include "modbus_driver_interface.h"
 #include "modbus_slave_driver_config.h"
-#include "modbus_dma_it.h"
 #include <stddef.h>
 
 typedef struct
 {
-    modbus_buf_t *cur_byte_ptr;
-    modbus_buf_t *last_byte_ptr;
+    volatile const modbus_buf_t *cur_byte_ptr;
+    volatile const modbus_buf_t *last_byte_ptr;
 } tx_buf_t;
 typedef enum
 {
@@ -31,13 +30,10 @@ static driver_subscr_cb_t slave_msg_tx_complete_cb = NULL;
 static driver_subscr_cb_t slave_t_1_5_char_break_cb = NULL;
 static driver_subscr_cb_t slave_t_3_5_char_break_cb = NULL;
 static driver_subscr_cb_t slave_frame_error_cb = NULL;
-#if SLAVE_USE_DMA == ON
-static driver_subscr_cb_t slave_dma_tx_error_cb = NULL;
-#endif
 
 static volatile driver_timer_status_t FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 
-static modbus_req_resp_t *rx_msg = NULL;
+static modbus_req_resp_t *volatile rx_msg = NULL;
 // static volatile bool rx_msg_error_flag = false;
 #if SLAVE_USE_DMA == OFF
 static volatile tx_buf_t tx_buf;
@@ -52,9 +48,6 @@ static void slave_t_1_5_char_expired_callback_subscribe(driver_subscr_cb_t callb
 static void slave_msg_tx_done_callback_subscribe(driver_subscr_cb_t callback);
 static void slave_t_3_5_char_expired_callback_subscribe(driver_subscr_cb_t callback);
 static void slave_msg_frame_erroro_callback_subscribe(driver_subscr_cb_t callback);
-#if SLAVE_USE_DMA == ON
-static void slave_dma_tx_error_callback_subscribe(driver_subscr_cb_t callback);
-#endif
 
 static void USART_GPIO_init(void);
 static void USART_module_config(baud_t Baud, parity_t parity);
@@ -137,8 +130,8 @@ static void slave_enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf)
 }
 static void slave_disable_usart_rx_interrupt(void)
 {
-    rx_msg = NULL;
     MODBUS_SLAVE_USART->CR1 &= ~(USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE);
+    rx_msg = NULL;
 }
 
 static void slave_t_1_5_char_expired_callback_subscribe(driver_subscr_cb_t callback)
@@ -149,7 +142,6 @@ static void slave_t_1_5_char_expired_callback_subscribe(driver_subscr_cb_t callb
 static void slave_msg_tx_done_callback_subscribe(driver_subscr_cb_t callback)
 {
     slave_msg_tx_complete_cb = callback;
-    register_slave_msg_tx_complete_cb(callback);
 }
 
 static void slave_t_3_5_char_expired_callback_subscribe(driver_subscr_cb_t callback)
@@ -163,57 +155,35 @@ static void slave_msg_frame_erroro_callback_subscribe(driver_subscr_cb_t callbac
 }
 
 #if SLAVE_USE_DMA == ON
-static void slave_dma_tx_error_callback_subscribe(driver_subscr_cb_t callback)
+void MODBUS_SLAVE_DMA_IRQHandler(void)
 {
-    slave_dma_tx_error_cb = callback;
-    register_slave_dma_tx_error_cb(callback);
+    uint32_t dma_ISR = MODBUS_SLAVE_DMA->ISR;
+
+    // ======= DMA TRANSMISSION FINISHED WITH NO ERROR =======
+    if (dma_ISR & MODBUS_SLAVE_DMA_ISR_TCIF)
+    {
+        MODBUS_SLAVE_DMA_chanel->CCR &= ~(DMA_CCR_EN | DMA_CCR_TCIE | DMA_CCR_TEIE);
+        MODBUS_SLAVE_DMA->IFCR |= MODBUS_SLAVE_DMA_ISR_TCIF;
+        MODBUS_SLAVE_USART->ICR |= USART_ICR_TCCF;
+        MODBUS_SLAVE_USART->CR1 |= USART_CR1_TCIE;
+    }
+
+    // ======= DMA TEIF ERROR DETECTED =======
+    if (dma_ISR & MODBUS_SLAVE_DMA_ISR_TEIF)
+    {
+        MODBUS_SLAVE_DMA_chanel->CCR &= ~(DMA_CCR_EN | DMA_CCR_TCIE | DMA_CCR_TEIE);
+        MODBUS_SLAVE_DMA->IFCR |= MODBUS_SLAVE_DMA_ISR_TEIF;
+#if SLAVE_USART_DE_HW_CONTROLL == OFF
+        MODBUS_SLAVE_USART_DE_PORT->BSRR |= MODBUS_SLAVE_USART_DE_RESET_PIN;
+#endif
+        if (NULL != slave_msg_tx_complete_cb)
+        {
+            slave_msg_tx_complete_cb();
+        }
+    }
 }
 #endif
-/************* Moved to modbus_dma_it.c ********************/
 
-// #if SLAVE_USE_DMA == ON
-// void MODBUS_SLAVE_DMA_IRQHandler(void)
-// {
-//     uint32_t dma_ISR = MODBUS_SLAVE_DMA->ISR;
-
-//     // ======= DMA TRANSMISSION FINISHED WITH NO ERROR =======
-//     if (dma_ISR & MODBUS_SLAVE_DMA_ISR_TCIF)
-//     {
-//         // DISABLE DMA INTERRUPTS
-//         MODBUS_SLAVE_DMA_chanel->CCR &= ~(DMA_CCR_EN | DMA_CCR_TCIE | DMA_CCR_TEIE);
-//         // CLEAR TCIF FLAG
-//         MODBUS_SLAVE_DMA->IFCR |= MODBUS_SLAVE_DMA_ISR_TCIF;
-//         // CLEAR TC FLAG AND ENABLE TRANSER COMPLETE INTERRUPT FOR USART
-//         MODBUS_SLAVE_USART->ICR |= USART_ICR_TCCF;
-//         MODBUS_SLAVE_USART->CR1 |= USART_CR1_TCIE;
-//     }
-
-//     // ======= DMA TEIF ERROR DETECTED =======
-//     if (dma_ISR & MODBUS_SLAVE_DMA_ISR_TEIF)
-//     {
-//         // DISABLE DMA TO AVOID TRANSMITTING DATA WITH ERROR
-//         MODBUS_SLAVE_DMA_chanel->CCR &= ~DMA_CCR_EN;
-//         // DISABLE DMA INTERRUPTS
-//         MODBUS_SLAVE_DMA_chanel->CCR &= ~(DMA_CCR_EN | DMA_CCR_TCIE | DMA_CCR_TEIE);
-//         MODBUS_SLAVE_DMA->IFCR |= MODBUS_SLAVE_DMA_ISR_TEIF;
-
-// #if SLAVE_USART_DE_HW_CONTROLL == OFF
-//         MODBUS_SLAVE_USART_DE_PORT->BSRR |= MODBUS_SLAVE_USART_DE_RESET_PIN;
-// #endif
-//         // GENERATE TX COMPLETE FOR MODBUS LIB ()
-//         if (NULL != slave_msg_tx_complete_cb)
-//         {
-//             slave_msg_tx_complete_cb();
-//         }
-//         // DMA -> USART error service - additional service not implemented in lib yet
-//         if (slave_dma_tx_error_cb != NULL)
-//         {
-//             slave_dma_tx_error_cb();
-//         }
-//     }
-// }
-// #endif
-/************************************************************************************** */
 void MODBUS_SLAVE_USART_IRQHandler(void)
 {
     uint32_t modbus_slave_usart_ISR = MODBUS_SLAVE_USART->ISR;
@@ -271,36 +241,20 @@ void MODBUS_SLAVE_USART_IRQHandler(void)
 
         // MODBUS_SLAVE_TIMER->CR1 &= ~TIM_CR1_CEN;  // Wyłącz timer
         // MODBUS_SLAVE_TIMER->SR &= ~TIM_SR_UIF;  // Zerowanie flagi przepełnienia
-        MODBUS_SLAVE_TIMER->EGR |= TIM_EGR_UG;  // Generuj update (przeładuj rejestry)
-        MODBUS_SLAVE_TIMER->CR1 |= TIM_CR1_CEN; // Ponownie włącz timer
+        MODBUS_SLAVE_TIMER->CR1 &= ~TIM_CR1_CEN;
     }
 
     // ======= DATA RECIVED INTERUPT =======
-    if (modbus_slave_usart_ISR &USART_ISR_RXNE_RXFNE)
+    if (modbus_slave_usart_ISR & USART_ISR_RXNE_RXFNE)
     {
-        if ((rx_msg != NULL) )
+        MODBUS_SLAVE_TIMER->CR1 &= ~TIM_CR1_CEN;
+        if ((!modbus_RTU_store_byte(rx_msg, MODBUS_SLAVE_USART->RDR) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG)) && (NULL != slave_frame_error_cb))
         {
-            rx_msg->data[rx_msg->len] = MODBUS_SLAVE_USART->RDR;
-            rx_msg->len++;
+            slave_frame_error_cb();
         }
-        else
-        {
-            // rx_msg_error_flag = true;
-            (void)MODBUS_SLAVE_USART->RDR; // Odczytaj i zignoruj
-        }
-
-        if ((FRAME_RECEIVED == FRAME_DETECTION_FLAG)) // timer 3,5 nie odliczyl
-        {
-            if (slave_frame_error_cb != NULL)
-            {
-                slave_frame_error_cb();
-            }
-        }
-        MODBUS_SLAVE_TIMER->EGR |= TIM_EGR_UG;  // Generuj update (przeładuj rejestry)
-        MODBUS_SLAVE_TIMER->CR1 |= TIM_CR1_CEN; // Ponownie włącz timer
     }
 #if SLAVE_USE_DMA == OFF
-    if (modbus_slave_usart_ISR &USART_ISR_TXE_TXFNF)
+    if ((modbus_slave_usart_ISR & USART_ISR_TXE_TXFNF) && (MODBUS_SLAVE_USART->CR1 & USART_CR1_TXEIE_TXFNFIE))
     {
         if (tx_buf.cur_byte_ptr < tx_buf.last_byte_ptr)
         {
@@ -319,7 +273,7 @@ void MODBUS_SLAVE_USART_IRQHandler(void)
 
 #endif
     // ======= USART TX DATA COMPLETED =======
-    if (modbus_slave_usart_ISR &USART_ISR_TC)
+    if ((modbus_slave_usart_ISR & USART_ISR_TC) && (MODBUS_SLAVE_USART->CR1 & USART_CR1_TCIE))
     {
         if (NULL != slave_msg_tx_complete_cb)
         {
@@ -400,7 +354,7 @@ static void USART_module_config(uint32_t Baud, parity_t parity)
 #endif
 
     MODBUS_SLAVE_USART->BRR = MODBUS_SLAVE_USART_CLK_FREQ / Baud; // set expected baudrate. For over8=1 CLk_FREQ must be multiply by 2
-    MODBUS_SLAVE_USART->RTOR |= get_RTOR_value(Baud);             // set End Of Frame delay
+    MODBUS_SLAVE_USART->RTOR = get_RTOR_value(Baud);             // set End Of Frame delay
 #if SLAVE_USE_DMA == ON
     MODBUS_SLAVE_USART->CR3 |= USART_CR3_DMAT; // Enable DMA tx
 #endif
@@ -413,7 +367,7 @@ static void USART_module_config(uint32_t Baud, parity_t parity)
  * 
  * Dla STM32 w trybie 1.5T:
  * - Dla baud <= 19200: używamy stałej liczby bitów (17 bitów) odpowiadającej 1,5 znaku (11 bitów znak + start/stop/parity)
- * - Dla baud > 19200: standard Modbus zaleca stosowanie stałego timeoutu ~0,85 ms
+ * - Dla baud > 19200: standard Modbus zaleca stosowanie stałego timeoutu 0,75 ms
  *   niezależnie od liczby bitów w znaku.
  * 
  * @param baud Prędkość transmisji w bodach
@@ -421,25 +375,12 @@ static void USART_module_config(uint32_t Baud, parity_t parity)
  */
 static uint32_t get_RTOR_value(baud_t baud)
 {
-    if (baud <= 19200)
+    if (baud <= 19200U)
     {
-        // 1,5 znaku = 11 bitów × 1,5 ≈ 16,5 → zaokrąglamy do 17
-        return N_USART_SEND_BITS_DELAY; // 17 bitów
+        return N_USART_SEND_BITS_DELAY;
     }
-    else
-    {
-        // Dla baud > 19200 ustawiamy stały czas timeout ~0,85 ms
-        // STM32 wymaga wartości w bitach:
-        // RTOR_bits = stały czas w sekundach * baud
-        // 0,85 ms * baud ≈ 0,00085 * baud
-        // Integer approximation: 0,00085 * 9600 ≈ 8,3 → mnożymy przez q/10
-        uint32_t q = baud / 9600;   // licznik mnożnika dla przybliżenia
-        q = q * 83;                 // 8,3 * 10 = 83 → integer multiplier
-        q = q / 10;                 // dzielimy przez 10, żeby uzyskać faktyczną wartość
-        if (q > 0xFFFFFF)           // zabezpieczenie przed overflow
-            q = 0xFFFFFF;
-        return q;
-    }
+    // Round 750 us up to a whole number of bit periods.
+    return (baud * 3U + 3999U) / 4000U;
 }
 
 static void USART_set_and_enable_interrupts(void)
@@ -450,7 +391,7 @@ static void USART_set_and_enable_interrupts(void)
 
 static void slave_TIMER_init(baud_t baud)
 {
-    /* Timer configuration for measuring 3,5 char delay*/
+    /* Count the remaining silence after receiver timeout. */
     MODBUS_SLAVE_TIMER_APBENR |= MODBUS_SLAVE_TIMER_CLK_EN;
     MODBUS_SLAVE_TIMER->CR1 |= TIM_CR1_OPM | TIM_CR1_URS;
     MODBUS_SLAVE_TIMER->DIER = TIM_DIER_UIE;
@@ -463,17 +404,12 @@ static void slave_TIMER_init(baud_t baud)
 
 static uint32_t get_ARR_value(baud_t baud)
 {
-    uint32_t q;
-    if (baud <= 19200)
+    // RTO already counted 17 bits of the 38.5 bit gap. The timer counts from zero.
+    if (baud <= 19200U)
     {
-        q = baud / 2400;
-        q = 16042 / q;
+        return (21500000U - 1U) / baud;
     }
-    else
-    {
-        q = 1750; // value in us
-    }
-    return q;
+    return 1750U - (1000000ULL * get_RTOR_value(baud)) / baud - 1U;
 }
 
 #if SLAVE_USE_DMA == ON

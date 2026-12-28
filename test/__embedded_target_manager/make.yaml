@@ -4,7 +4,9 @@ build:
 
 module_paths:
   - ../../test
-  - ../../hw
+exclude_modules:
+  - unity
+  - template
 
 common_targets:
   - clean

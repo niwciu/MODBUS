@@ -44,7 +44,7 @@ static driver_subscr_cb_t master_frame_error_cb = NULL;
 
 static volatile driver_timer_status_t FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 
-static modbus_req_resp_t *rx_msg = NULL;
+static modbus_req_resp_t *volatile rx_msg = NULL;
 static volatile tx_buf_t tx_buf;
 
 static uint16_t ticks_1_5T;
@@ -106,14 +106,15 @@ static void master_usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_si
 
 static void master_enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf)
 {
+    UCSR0B &= ~(1 << RXCIE0);
     rx_msg = recv_buf;
     UCSR0B |= (1 << RXCIE0);
 }
 
 static void master_disable_usart_rx_interrupt(void)
 {
-    rx_msg = NULL;
     UCSR0B &= ~(1 << RXCIE0);
+    rx_msg = NULL;
 }
 
 static void master_t_1_5_char_expired_callback_subscribe(driver_subscr_cb_t callback)
@@ -149,15 +150,9 @@ ISR(USART_RX_vect)
     }
     else
     {
-        if (rx_msg != NULL)
+        if ((!modbus_RTU_store_byte(rx_msg, data) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG)) && (NULL != master_frame_error_cb))
         {
-            rx_msg->data[rx_msg->len] = data;
-            rx_msg->len++;
-        }
-        if (FRAME_RECEIVED == FRAME_DETECTION_FLAG)
-        {
-            if (master_frame_error_cb != NULL)
-                master_frame_error_cb();
+            master_frame_error_cb();
         }
     }
 

@@ -51,5 +51,5 @@ void core_init(void)
     /* SysTick at 1 ms */
     SysTick->LOAD = (uint32_t)(SYS_FREQ / SYS_TICK_MAX_CNT - 1UL);
     SysTick->VAL  = 0UL;
-    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_ENABLE_Msk;
+    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_TICKINT_Msk | SysTick_CTRL_ENABLE_Msk;
 }

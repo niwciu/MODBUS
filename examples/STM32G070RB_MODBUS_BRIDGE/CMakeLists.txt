@@ -40,7 +40,7 @@ set(C_SRCS
     ../src/main_app_bridge.c
     ../STM32G070RB_MODBUS_SLAVE/Core/Src/syscalls.c
     ../STM32G070RB_MODBUS_SLAVE/Core/Src/sysmem.c
-    ../STM32G070RB_MODBUS_SLAVE/Core/Src/core_init.c
+    ../STM32G070RB_MODBUS_MASTER/Core/Src/core_init.c
 
     ../../lib/modbus/slave_internall/modbus_slave_PDU.c
     ../../lib/modbus/slave_internall/modbus_slave_RTU.c

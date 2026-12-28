@@ -52,10 +52,11 @@ TEST(Slave_RTU_init_test, WhenModbusSlaveInitInRTUmodeThenDriverInterfaceIsRegis
     TEST_ASSERT_NOT_NULL(slave_RTU_driver);
 }
 
-TEST(Slave_RTU_init_test, WhenModbusSlaveInitInUnknownOrNotDefinedModeThenDriverInterfaceIsNotRegisteredAndEqualNull)
+TEST(Slave_RTU_init_test, GivenInitializedSlaveWhenModeIsInvalidThenDriverIsPreserved)
 {
-    modbus_slave_init(UNKNOWN_MODE, valid_baud, valid_parity, valid_slave_ID);
-    TEST_ASSERT_NULL(slave_RTU_driver);
+    TEST_ASSERT_EQUAL(MODBUS_INIT_OK, modbus_slave_init(RTU, valid_baud, valid_parity, valid_slave_ID));
+    TEST_ASSERT_EQUAL(MODBUS_INIT_INVALID_ARG_ERR, modbus_slave_init(UNKNOWN_MODE, valid_baud, valid_parity, valid_slave_ID));
+    TEST_ASSERT_EQUAL_PTR(get_slave_RTU_driver_interface(), slave_RTU_driver);
 }
 
 TEST(Slave_RTU_init_test, GivenBaudAndParitySetWhenModbusSlaveInitInRTUmodeThenDriverIsInitializedWithProperBaudAndParity)

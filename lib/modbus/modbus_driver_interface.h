@@ -31,6 +31,7 @@ extern "C"
 #endif /* __cplusplus */
 #include "modbus_public_type.h"
 #include <stdint.h>
+#include <stddef.h>
 
     typedef void (*init_func_ptr_t)(baud_t baud, parity_t parity);
     typedef void (*send_func_ptr_t)(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t msg_len);
@@ -51,6 +52,22 @@ extern "C"
         subscribed_func_ptr_t subscribe_t_3_5_char_expired_cb;
         subscribed_func_ptr_t subscribe_modbus_frame_error_cb;
     } modbus_RTU_driver_struct_t;
+
+    /**
+     * @brief Store a received byte without wrapping the RX length.
+     * @return false if no buffer is armed or its length limit has been reached.
+     * @note The driver must signal a frame error on failure and wait for the RTU gap.
+     */
+    static inline bool modbus_RTU_store_byte(modbus_req_resp_t *rx_msg, modbus_buf_t data)
+    {
+        if ((NULL == rx_msg) || (NULL == rx_msg->data) || (UINT8_MAX == rx_msg->len))
+        {
+            return false;
+        }
+        rx_msg->data[rx_msg->len] = data;
+        rx_msg->len++;
+        return true;
+    }
 
     const modbus_RTU_driver_struct_t *get_master_RTU_driver_interface(void);
     const modbus_RTU_driver_struct_t *get_slave_RTU_driver_interface(void);

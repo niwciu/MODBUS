@@ -189,7 +189,6 @@ modbus_ret_t modbus_master_write_single_reg_req(modbus_msg_t *msg_buf, req_input
 {
     if (RET_OK == check_null_ptr_correctness(msg_buf))
     {
-        // return write_single_reg_coil_request(&msg_buf->req, MODBUS_WRITE_SINGLE_REGISTER_FUNC_CODE, req_param->adr, req_param->regs_2_write);
         msg_buf->req.data[MODBUS_FUNCTION_CODE_IDX] = MODBUS_WRITE_SINGLE_REGISTER_FUNC_CODE;
         write_u16_to_buf(msg_buf->req.data + MODBUS_REQUEST_ADR_IDX, req_param->adr);
         write_u16_to_buf(msg_buf->req.data + MODBUS_REQUEST_QTY_IDX, req_param->reg_2_write);
@@ -219,7 +218,6 @@ modbus_ret_t modbus_master_write_single_coil_req(modbus_msg_t *msg_buf, req_inpu
 {
     if (RET_OK == check_null_ptr_correctness(msg_buf))
     {
-        // return write_single_reg_coil_request(&msg_buf->req, MODBUS_WRITE_SINGLE_COIL_FUNC_CODE, req_param->adr, &req_param->coils_2_write);
         msg_buf->req.data[MODBUS_FUNCTION_CODE_IDX] = MODBUS_WRITE_SINGLE_COIL_FUNC_CODE;
         write_u16_to_buf(msg_buf->req.data + MODBUS_REQUEST_ADR_IDX, req_param->adr);
         write_u16_to_buf(msg_buf->req.data + MODBUS_REQUEST_QTY_IDX, req_param->coil_2_write * COIL_ON);
@@ -254,7 +252,7 @@ modbus_ret_t modbus_master_write_multiple_reg_req(modbus_msg_t *msg_buf, req_inp
         return RET_NULL_PTR_ERROR;
     }
 
-    if (req_param->obj_qty > MODBUS_MAX_WRITE_REG_QTY || req_param->obj_qty < MODBUS_MIN_REG_COIL_QTY)
+    if ((req_param->obj_qty > MODBUS_MAX_WRITE_REG_QTY) || (req_param->obj_qty < MODBUS_MIN_REG_COIL_QTY) || (NULL == req_param->regs_2_write))
     {
         return RET_ERROR;
     }
@@ -300,7 +298,7 @@ modbus_ret_t modbus_master_write_multiple_coils_req(modbus_msg_t *msg_buf, req_i
         return RET_NULL_PTR_ERROR;
     }
 
-    if (req_param->obj_qty > MODBUS_MAX_WRITE_COILS_QTY || req_param->obj_qty < MODBUS_MIN_REG_COIL_QTY)
+    if ((req_param->obj_qty > MODBUS_MAX_WRITE_COILS_QTY) || (req_param->obj_qty < MODBUS_MIN_REG_COIL_QTY) || (NULL == req_param->coils_2_write))
     {
         return RET_ERROR;
     }

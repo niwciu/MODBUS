@@ -29,9 +29,15 @@ static void update_bridge_requests(void);
 
 void main_app_bridge(baud_t slave_baud, baud_t master_baud)
 {
-    modbus_slave_init(RTU, slave_baud, NONE, bridge_slave_id);
+    if (MODBUS_INIT_OK != modbus_slave_init(RTU, slave_baud, NONE, bridge_slave_id))
+    {
+        return;
+    }
     register_bridge_slave_data();
-    modbus_master_init(RTU, master_baud, NONE);
+    if (MODBUS_INIT_OK != modbus_master_init(RTU, master_baud, NONE))
+    {
+        return;
+    }
 
     while (1)
     {

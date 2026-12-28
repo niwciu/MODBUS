@@ -1,13 +1,13 @@
 name: CI Pipeline
 on:
-    workflow_dispatch: 
+    workflow_dispatch:
     push:
-    pull_request: 
-      branches: 
+    pull_request:
+      branches:
         - main
         - develop
 env:
-  path: ./src
+  path: ./lib/modbus
   CCN: 12
   Threshold: nloc=30
   arguments: 4
@@ -15,17 +15,17 @@ env:
   verbose: true
 
 jobs:
-    build_unit_tets:
+    build_unit_tests:
         name: Build Unit Tests
         runs-on: ubuntu-latest
         steps:
             - name: checkout
               uses: actions/checkout@v4
-      
+
             - name: Get Ninja
-              uses: seanmiddleditch/gha-setup-ninja@master 
-      
-            - name: Build 
+              uses: seanmiddleditch/gha-setup-ninja@master
+
+            - name: Build
               working-directory: test/modbus
               run: |
                 mkdir out
@@ -40,59 +40,45 @@ jobs:
                 if-no-files-found: warn
                 retention-days: 1
                 overwrite: true
-            
-    
-    build_STM32G070RB_modbus_master:
-        name: Build STM32G070RB ModBus Master
+
+
+    build_firmware:
+        name: Examples, driver templates and hardware tests
+        runs-on: ubuntu-latest
+        container: debian:trixie
+        strategy:
+            matrix:
+                mode: [Debug, Release]
+        steps:
+            - uses: actions/checkout@v4
+            - name: Install host and cross compilers
+              run: |
+                apt-get update
+                apt-get install -y --no-install-recommends python3 build-essential cmake ninja-build gcc-avr avr-libc gcc-arm-none-eabi libnewlib-arm-none-eabi
+            - name: Check drivers, build firmware and verify IRQ handlers and SRAM
+              run: python3 test/driver/check_firmware.py ${{ matrix.mode }}
+
+    run_sanitizers:
+        name: Unity with ASan and UBSan
         runs-on: ubuntu-latest
         steps:
-            - name: checkout
-              uses: actions/checkout@v4
-
-            - name: Install Arm GNU Toolchain (arm-none-eabi-gcc)
-              uses: carlosperate/arm-none-eabi-gcc-action@v1
-      
-            - name: Get Ninja
-              uses: seanmiddleditch/gha-setup-ninja@master 
-      
-            - name: Build 
-              working-directory: examples/STM32G070RB_MODBUS_MASTER
-              run: |
-                mkdir out
-                cmake -Bout -GNinja -DCMAKE_BUILD_TYPE=Debug
-                cmake --build out
-
-    build_STM32G070RB_modbus_slave:
-        name: Build STM32G070RB ModBus Slave
-        runs-on: ubuntu-latest
-        steps:
-            - name: checkout
-              uses: actions/checkout@v4
-
-            - name: Install Arm GNU Toolchain (arm-none-eabi-gcc)
-              uses: carlosperate/arm-none-eabi-gcc-action@v1
-        
-            - name: Get Ninja
-              uses: seanmiddleditch/gha-setup-ninja@master 
-        
-            - name: Build 
-              working-directory: examples/STM32G070RB_MODBUS_SLAVE
-              run: |
-                mkdir out
-                cmake -Bout -GNinja -DCMAKE_BUILD_TYPE=Debug
-                cmake --build out
+            - uses: actions/checkout@v4
+            - run: |
+                cmake -S test/modbus -B build-sanitized -DMODBUS_SANITIZERS=ON
+                cmake --build build-sanitized
+                ctest --test-dir build-sanitized --output-on-failure
 
     run_clang-format_check:
         name: Run Clang-format Check
         strategy:
           matrix:
             path:
-              - check: 'src'
+              - check: 'lib/modbus'
                 exclude: ''
-              - check: 'test'
-                exclude: '(hw_test|unity|template)'
+              - check: 'test/modbus'
+                exclude: ''
         runs-on: ubuntu-latest
-        needs: [build_unit_tets,build_STM32G070RB_modbus_master, build_STM32G070RB_modbus_slave]
+        needs: [build_unit_tests]
         steps:
             - name: checkout
               uses: actions/checkout@v4
@@ -103,11 +89,11 @@ jobs:
                 clang-format-version: '18'
                 check-path: ${{matrix.path['check']}}
                 exclude-regex: ${{matrix.path['exclude']}}
-    
+
     run_unit_tests:
         name: Run Unit Tests
         runs-on: ubuntu-latest
-        needs: [build_unit_tets,build_STM32G070RB_modbus_master, build_STM32G070RB_modbus_slave]
+        needs: [build_unit_tests]
         steps:
           - name: Download Unit Tests Build Artifacts
             uses: actions/download-artifact@v4
@@ -118,11 +104,11 @@ jobs:
             run: |
               chmod +x modbus_test
               ./modbus_test -v
-    
+
     run_code_coverage_check:
         name: Run Code Coverage Check
         runs-on: ubuntu-latest
-        needs: [build_unit_tets,build_STM32G070RB_modbus_master, build_STM32G070RB_modbus_slave]
+        needs: [build_unit_tests]
         steps:
             - name: checkout
               uses: actions/checkout@v4
@@ -134,7 +120,6 @@ jobs:
                 path: test/modbus/out
 
             - name: Run Unit Tests
-              continue-on-error: true
               working-directory: test/modbus/out
               run: |
                 chmod +x modbus_test
@@ -145,11 +130,11 @@ jobs:
               with:
                 excludes: test
                 fail-under-line: 90
-    
+
     run_cppcheck:
         name: Run CppCheck
         runs-on: ubuntu-latest
-        needs: [build_unit_tets,build_STM32G070RB_modbus_master, build_STM32G070RB_modbus_slave]
+        needs: [build_unit_tests]
         steps:
             - name: checkout
               uses: actions/checkout@v4
@@ -157,16 +142,16 @@ jobs:
             - name: Run cppcheck-annotation-action
               uses: niwciu/cppcheck-annotation-action@develop
               with:
-                sources: ./src ./test/modbus
-                additional-args: --force -UUNITY_FIXTURE_FREE -UUNITY_FIXTURE_MALLOC -UUNITY_OUTPUT_CHAR
+                sources: ./lib/modbus ./test/modbus
+                additional-args: --force -DUNIT_TEST --config-exclude=./test/unity/ -UUNITY_FIXTURE_FREE -UUNITY_FIXTURE_MALLOC -UUNITY_OUTPUT_CHAR
                 log-level: verbose
                 std: c99
                 suppress: missingIncludeSystem,missingInclude,unusedFunction:./test/modbus/master_PDU_read_test_runner.c
                 action-fail-level: 'failure,warning'
                 # annotation-notices:
-                # annotation-failures: 
-                # annotation-warnings: 
-                # annotation-level-default: 
+                # annotation-failures:
+                # annotation-warnings:
+                # annotation-level-default:
 
             - name: Annotate lines with errors
               if: always()
@@ -175,19 +160,19 @@ jobs:
                 repo-token: "${{ secrets.GITHUB_TOKEN }}"
                 title: 'Results of CppCheck'
                 input: 'annotations.json'
-            
+
 
     run_code_complexity_check:
         name: Run Code Complexity Check
         runs-on: ubuntu-latest
-        needs: [build_unit_tets,build_STM32G070RB_modbus_master, build_STM32G070RB_modbus_slave]
+        needs: [build_unit_tests]
         steps:
             - name: checkout
               uses: actions/checkout@v4
 
             - name: Lizard Runner
               uses: niwciu/Lizard-Runner@develop
-              with: 
+              with:
                 path: ${{env.path}}
                 CCN: ${{env.CCN}}
                 Threshold: ${{env.Threshold}}
@@ -195,11 +180,13 @@ jobs:
                 language: ${{env.language}}
                 verbose: ${{env.verbose}}
 
-          
+
     generate_code_coverage_report:
         name: Generate Code Coverage Report
         runs-on: ubuntu-latest
-        needs: 
+        needs:
+            - build_firmware
+            - run_sanitizers
             - run_clang-format_check
             - run_unit_tests
             - run_code_coverage_check
@@ -216,12 +203,11 @@ jobs:
                 path: test/modbus/out
 
             - name: Run Unit Tests
-              continue-on-error: true
               working-directory: test/modbus/out
               run: |
                 chmod +x modbus_test
                 ./modbus_test -v
-            
+
             - name: Create GCOVR Report Folder
               run: mkdir gcovr_report
 
@@ -246,7 +232,9 @@ jobs:
     generate_code_complexity_report:
         name: Generate Code Complexity Report
         runs-on: ubuntu-latest
-        needs: 
+        needs:
+            - build_firmware
+            - run_sanitizers
             - run_clang-format_check
             - run_unit_tests
             - run_code_coverage_check
@@ -258,7 +246,7 @@ jobs:
 
             - name: Lizard Runner
               uses: niwciu/Lizard-Runner@develop
-              with: 
+              with:
                 path: ${{env.path}}
                 CCN: ${{env.CCN}}
                 Threshold: ${{env.Threshold}}
@@ -275,4 +263,3 @@ jobs:
                   if-no-files-found: warn
                   retention-days: 5
                   overwrite: true
-        

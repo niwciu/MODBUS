@@ -15,7 +15,7 @@ extern "C"
 #endif /* __cplusplus */
 
 #define MODBUS_MASTER_MAX_MSG_QUEUE_ITEMS     2  /**< Reduced for ATmega328P 2 KB RAM. */
-#define MODBUS_MASTER_RESP_TIME_OUT_MS       20  /**< Modbus master response timeout in milliseconds. */
+#define MODBUS_MASTER_RESP_TIME_OUT_MS    1000 /**< Modbus master response timeout in milliseconds. */
 #define MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR 1  /**< Number of retries on any Modbus master error. */
 
 #ifdef __cplusplus

@@ -35,6 +35,7 @@
 #include "modbus_driver_interface.h"
 #include "modbus_master_data_interface.h"
 #include "buf_rw.h"
+#include "modbus_PDU_common.h"
 
 #include <stddef.h>
 
@@ -65,10 +66,11 @@ PRIVATE volatile modbus_status_flag_t MODBUS_MASTER_RTU_CRC_ERROR_FLAG = MODBUS_
 
 static void modbus_master_send_req_from_msg_buf(void);
 static bool init_arguments_are_valid(modbus_mode_t mode, baud_t baud_rate, parity_t parity);
-static void init_msg_req_resp_data_buffers(void);
+static bool modbus_master_resp_is_correct(const modbus_msg_t *msg);
+static modbus_master_error_report_t get_master_error_report(modbus_master_resp_read_error_t error);
 static void register_msg_req_resp_data_buffers(modbus_mode_t mode);
 static void push_all_available_msg_buffer_to_free_queue(void);
-static e_modbus_init_t init_master_RTU_driver(baud_t baud_rate, parity_t parity);
+static void init_master_RTU_driver(baud_t baud_rate, parity_t parity);
 static void init_master_internall_data(void);
 static modbus_master_req_ret_t generate_request(req_input_param_struct_t *req_param);
 static modbus_ret_t generate_request_PDU_data(modbus_msg_t *msg_buf, req_input_param_struct_t *req_param);
@@ -310,21 +312,30 @@ modbus_master_req_ret_t modbus_master_write_multiple_coils(modbus_adr_t adr, mod
  * @param parity The parity setting for the RTU communication.
  *
  * @note This function sets up all internal flags and the Modbus master state machine to their default values.
+ * @return MODBUS_INIT_OK on success, MODBUS_INIT_INVALID_ARG_ERR for invalid parameters
+ *         or MODBUS_INIT_DRIVER_INIT_ERR for a missing or incomplete driver.
+ * @note A rejected initialization leaves the previous configuration unchanged.
  */
 e_modbus_init_t modbus_master_init(modbus_mode_t mode, baud_t baud_rate, parity_t parity)
 {
-    e_modbus_init_t master_init_status = MODBUS_INIT_INVALID_ARG_ERR;
-    init_msg_req_resp_data_buffers();
-    if (init_arguments_are_valid(mode, baud_rate, parity))
+    if (!init_arguments_are_valid(mode, baud_rate, parity))
     {
-        register_msg_req_resp_data_buffers(mode);
-        modbus_queue_init(free_q);
-        modbus_queue_init(tx_rx_q);
-        push_all_available_msg_buffer_to_free_queue();
-        master_init_status = init_master_RTU_driver(baud_rate, parity);
-        init_master_internall_data();
+        return MODBUS_INIT_INVALID_ARG_ERR;
     }
-    return master_init_status;
+    const modbus_RTU_driver_struct_t *driver = get_master_RTU_driver_interface();
+    if (!RTU_driver_is_valid(driver))
+    {
+        return MODBUS_INIT_DRIVER_INIT_ERR;
+    }
+
+    master_RTU_driver = driver;
+    register_msg_req_resp_data_buffers(mode);
+    modbus_queue_init(free_q);
+    modbus_queue_init(tx_rx_q);
+    push_all_available_msg_buffer_to_free_queue();
+    init_master_internall_data();
+    init_master_RTU_driver(baud_rate, parity);
+    return MODBUS_INIT_OK;
 }
 
 /**
@@ -393,11 +404,15 @@ void update_modbus_master_timout_timer(void)
  */
 static void modbus_master_send_req_from_msg_buf(void)
 {
+    msg_buf->resp.len = 0;
+    MODBUS_MASTER_TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
-    master_RTU_driver->send(msg_buf->req.data, msg_buf->req.len);
-    master_RTU_driver->enable_rcev(&msg_buf->resp);
+    MODBUS_MASTER_FRAME_ERROR_FLAG = MODBUS_FLAG_CLEARED;
+    MODBUS_MASTER_RTU_CRC_ERROR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBUS_FLAG_SET;
     modbus_master_manager_state_machine = MODBUS_MASTER_TRANSMITTING_REQ;
+    master_RTU_driver->enable_rcev(&msg_buf->resp);
+    master_RTU_driver->send(msg_buf->req.data, msg_buf->req.len);
 }
 
 static bool init_arguments_are_valid(modbus_mode_t mode, baud_t baud_rate, parity_t parity)
@@ -407,14 +422,6 @@ static bool init_arguments_are_valid(modbus_mode_t mode, baud_t baud_rate, parit
             (parity_is_correct(parity)));
 }
 
-static void init_msg_req_resp_data_buffers(void)
-{
-    for (uint8_t i = 0; i < MODBUS_MASTER_MAX_MSG_QUEUE_ITEMS; i++)
-    {
-        modbus_msg[i].req.data = NULL;
-        modbus_msg[i].resp.data = NULL;
-    }
-}
 /**
  * @brief Registers request and response data buffers for Modbus messages based on the mode.
  *
@@ -459,34 +466,26 @@ static void push_all_available_msg_buffer_to_free_queue(void)
     }
 }
 
-static e_modbus_init_t init_master_RTU_driver(baud_t baud_rate, parity_t parity)
+static void init_master_RTU_driver(baud_t baud_rate, parity_t parity)
 {
-    e_modbus_init_t status = MODBUS_INIT_DRIVER_INIT_ERR;
-    master_RTU_driver = get_master_RTU_driver_interface();
-    if (RTU_driver_is_valid(master_RTU_driver))
-    {
-        master_RTU_driver->init(baud_rate, parity);
-        master_RTU_driver->subscribe_msg_tx_done_cb(modbus_master_req_sended_callback);
-        master_RTU_driver->subscribe_t_1_5_char_expired_cb(modbus_master_T_1_5_char_expired_callback);
-        master_RTU_driver->subscribe_t_3_5_char_expired_cb(modbus_master_T_3_5_char_expired_callback);
-        master_RTU_driver->subscribe_modbus_frame_error_cb(modbus_master_frame_error_callback);
-        status = MODBUS_INIT_OK;
-    }
-    return status;
+    master_RTU_driver->init(baud_rate, parity);
+    master_RTU_driver->subscribe_msg_tx_done_cb(modbus_master_req_sended_callback);
+    master_RTU_driver->subscribe_t_1_5_char_expired_cb(modbus_master_T_1_5_char_expired_callback);
+    master_RTU_driver->subscribe_t_3_5_char_expired_cb(modbus_master_T_3_5_char_expired_callback);
+    master_RTU_driver->subscribe_modbus_frame_error_cb(modbus_master_frame_error_callback);
 }
 
 static void init_master_internall_data(void)
 {
-    // setting up all flags ans modus_master_stateMachine
     MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_FRAME_ERROR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_RTU_CRC_ERROR_FLAG = MODBUS_FLAG_CLEARED;
-    // set all internall variable to its default values
+
     modbus_master_manager_state_machine = MODBUS_MASTER_IDLE;
-    modbus_master_msg_repeat_counter = 0;       // ToDo init test for this var
-    modbus_master_disable_resp_timeout_timer(); // ToDo init test for this var
+    modbus_master_msg_repeat_counter = 0;
+    modbus_master_disable_resp_timeout_timer();
 }
 /**
  * @brief Generates a Modbus request message and sends it to the specified slave device.
@@ -520,11 +519,13 @@ static modbus_master_req_ret_t generate_request(req_input_param_struct_t *req_pa
     modbus_lib_ret = generate_request_PDU_data(req_msg_buf, req_param);
     if (0 > modbus_lib_ret)
     {
+        modbus_queue_push(free_q, &req_msg_buf);
         return MODBUS_MASTER_LIB_PDU_REQ_ERROR;
     }
     modbus_lib_ret = modbus_RTU_send(req_msg_buf->req.data, &req_msg_buf->req.len, req_param->slave_ID);
     if (RET_ERROR == modbus_lib_ret)
     {
+        modbus_queue_push(free_q, &req_msg_buf);
         return MODBUS_MASTER_LIB_RTU_SEND_ERROR;
     }
     modbus_queue_push(tx_rx_q, &req_msg_buf);
@@ -613,6 +614,7 @@ static void modbus_master_req_sended_callback(void)
  */
 static void modbus_master_T_1_5_char_expired_callback(void)
 {
+    MODBUS_MASTER_TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_SET;
 }
 
@@ -696,7 +698,6 @@ static void modbus_master_transmitting_state_handling(void)
 {
     if (MODBUS_FLAG_CLEARED == MODBUS_MASTER_REQ_TRANSMITION_FLAG)
     {
-        msg_buf->resp.len = 0;
         modbus_master_enable_resp_timeout_timer();
         modbus_master_manager_state_machine = MODBUS_MASTER_RESP_WAITING;
     }
@@ -725,28 +726,24 @@ static void modbus_master_resp_waiting_state_handling(void)
     }
 }
 
-/**
- * @brief Handles the timeout event for a Modbus master response.
- *
- * This function is called when a timeout occurs while waiting for a response
- * from a Modbus slave device:
- * - Initializes a static instance of `modbus_master_error_report_t` for timeout error reporting.
- * - Retrieves relevant data from `msg_buf` to populate `timeout_error`:
- *   - `slave_ID`: Modbus slave address extracted from the request data.
- *   - `data_adr`: Address field from the Modbus request.
- *   - `data_qty`: Quantity field from the Modbus request.
- *   - `fun_code`: Function code from the Modbus response (if available).
- *   - `resp_read_error`: Indicates a timeout error (`MODBUS_MASTER_RESP_TIMEOUT_ERR`).
- * - Invokes `modbus_master_data_timeout_error` to handle and report the timeout error.
- */
+static modbus_master_error_report_t get_master_error_report(modbus_master_resp_read_error_t error)
+{
+    modbus_master_error_report_t error_rep;
+    error_rep.slave_ID = msg_buf->req.data[MODBUS_SLAVE_ADR_IDX];
+    error_rep.fun_code = msg_buf->req.data[MODBUS_FUNCTION_CODE_IDX];
+    error_rep.data_adr = read_u16_from_buf(&msg_buf->req.data[MODBUS_REQUEST_ADR_IDX]);
+    error_rep.data_qty = read_u16_from_buf(&msg_buf->req.data[MODBUS_REQUEST_QTY_IDX]);
+    if ((MODBUS_WRITE_SINGLE_COIL_FUNC_CODE == error_rep.fun_code) || (MODBUS_WRITE_SINGLE_REGISTER_FUNC_CODE == error_rep.fun_code))
+    {
+        error_rep.data_qty = 1;
+    }
+    error_rep.resp_read_error = error;
+    return error_rep;
+}
+
 static void modbus_master_resp_timeout_handle(void)
 {
-    modbus_master_error_report_t timeout_error;
-    timeout_error.slave_ID = msg_buf->req.data[MODBUS_SLAVE_ADR_IDX];
-    timeout_error.data_adr = read_u16_from_buf(&msg_buf->req.data[MODBUS_REQUEST_ADR_IDX]);
-    timeout_error.data_qty = read_u16_from_buf(&msg_buf->req.data[MODBUS_REQUEST_QTY_IDX]);
-    timeout_error.fun_code = msg_buf->req.data[MODBUS_FUNCTION_CODE_IDX];
-    timeout_error.resp_read_error = MODBUS_MASTER_RESP_TIMEOUT_ERR;
+    modbus_master_error_report_t timeout_error = get_master_error_report(MODBUS_MASTER_RESP_TIMEOUT_ERR);
     modbus_master_data_timeout_error(&timeout_error);
     modbus_master_msg_process_end();
 }
@@ -782,6 +779,12 @@ static void modbus_master_RTU_recv_state_handle(void)
     else if (RET_ERROR_SLAVE_ID == RTU_status)
     {
         msg_buf->resp.len = 0;
+        MODBUS_MASTER_TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
+    }
+    else if ((RET_OK != RTU_status) || !modbus_master_resp_is_correct(msg_buf))
+    {
+        MODBUS_MASTER_FRAME_ERROR_FLAG = MODBUS_FLAG_SET;
+        modbus_master_manager_state_machine = MODBUS_MASTER_RESP_RECIVED;
     }
     else // RET_OK
     {
@@ -871,10 +874,7 @@ static void modbus_master_RTU_CRC_error_state_handling(void)
     else
     {
 
-        modbus_master_error_report_t error_rep;
-        error_rep.slave_ID = msg_buf->resp.data[MODBUS_SLAVE_ADR_IDX];
-        error_rep.fun_code = (msg_buf->resp.data[MODBUS_FUNCTION_CODE_IDX] & (~MODBUS_EXCEPTION_CODE_MASK));
-        error_rep.resp_read_error = MODBUS_MASTER_RESP_RTU_CRC_ERR;
+        modbus_master_error_report_t error_rep = get_master_error_report(MODBUS_MASTER_RESP_RTU_CRC_ERR);
         modbus_master_communication_error(&error_rep);
         modbus_master_msg_process_end();
     }
@@ -907,10 +907,7 @@ static void modbus_master_frame_error_state_handling(void)
     else
     {
 
-        modbus_master_error_report_t error_rep;
-        error_rep.slave_ID = msg_buf->resp.data[MODBUS_SLAVE_ADR_IDX];
-        error_rep.fun_code = (msg_buf->resp.data[MODBUS_FUNCTION_CODE_IDX] & (~MODBUS_EXCEPTION_CODE_MASK));
-        error_rep.resp_read_error = MODBUS_MASTER_RESP_FRAME_ERR;
+        modbus_master_error_report_t error_rep = get_master_error_report(MODBUS_MASTER_RESP_FRAME_ERR);
         modbus_master_communication_error(&error_rep);
         modbus_master_msg_process_end();
     }
@@ -929,7 +926,36 @@ static void modbus_master_frame_error_state_handling(void)
  */
 static void modbus_master_msg_process_end(void)
 {
-    modbus_master_msg_repeat_counter = 0;
+    master_RTU_driver->disable_rcev();
+    init_master_internall_data();
     modbus_queue_push(free_q, &msg_buf);
-    modbus_master_manager_state_machine = MODBUS_MASTER_IDLE;
+}
+
+static bool modbus_master_resp_is_correct(const modbus_msg_t *msg)
+{
+    modbus_fun_code_t fun_code = msg->req.data[MODBUS_FUNCTION_CODE_IDX];
+    modbus_fun_code_t resp_fun_code = msg->resp.data[MODBUS_FUNCTION_CODE_IDX];
+    if ((fun_code | MODBUS_EXCEPTION_CODE_MASK) == resp_fun_code)
+    {
+        return (msg->resp.len == MODBUS_EXCEPTION_CODE_RESP_LEN + MODBUS_CRC_LEN);
+    }
+    if (fun_code != resp_fun_code)
+    {
+        return false;
+    }
+    if (fun_code <= MODBUS_READ_INPUT_REGISTERS_FUNC_CODE)
+    {
+        modbus_data_qty_t data_qty = read_u16_from_buf(&msg->req.data[MODBUS_REQUEST_QTY_IDX]);
+        modbus_byte_count_t byte_cnt = (fun_code <= MODBUS_READ_DISCRETE_INPUTS_FUNC_CODE) ? get_coil_din_byte_count(data_qty) : (data_qty * 2U);
+        return ((msg->resp.len == MODBUS_READ_RESP_LEN + byte_cnt + MODBUS_CRC_LEN) && (byte_cnt == msg->resp.data[MODBUS_RESP_READ_BYTE_CNT_IDX]));
+    }
+
+    // All write responses echo the address and value or quantity.
+    if (msg->resp.len != MODBUS_WRITE_SINGLE_RESP_LEN + MODBUS_CRC_LEN)
+    {
+        return false;
+    }
+    modbus_adr_t req_adr = read_u16_from_buf(&msg->req.data[MODBUS_REQUEST_ADR_IDX]);
+    modbus_data_t req_data = read_u16_from_buf(&msg->req.data[MODBUS_REQUEST_QTY_IDX]);
+    return ((req_adr == read_u16_from_buf(&msg->resp.data[MODBUS_RESP_WRITE_ADR_IDX])) && (req_data == read_u16_from_buf(&msg->resp.data[MODBUS_RESP_WRITE_SINGLE_DATA_IDX])));
 }

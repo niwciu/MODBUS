@@ -38,7 +38,7 @@ static driver_subscr_cb_t master_frame_error_cb = NULL;
 
 static volatile driver_timer_status_t FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 
-static modbus_req_resp_t *rx_msg = NULL;
+static modbus_req_resp_t *volatile rx_msg = NULL;
 #if MASTER_USE_DMA == OFF
 static volatile tx_buf_t tx_buf;
 #endif
@@ -124,8 +124,8 @@ static void master_enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf)
 
 static void master_disable_usart_rx_interrupt(void)
 {
-    rx_msg = NULL;
     MODBUS_MASTER_USART->CR1 &= ~(USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE);
+    rx_msg = NULL;
 }
 
 static void master_t_1_5_char_expired_callback_subscribe(driver_subscr_cb_t callback)
@@ -205,34 +205,22 @@ void MODBUS_MASTER_USART_IRQHandler(void)
         }
         if (master_frame_error_cb != NULL)
             master_frame_error_cb();
-        MODBUS_MASTER_TIMER->EGR |= TIM_EGR_UG;
-        MODBUS_MASTER_TIMER->CR1 |= TIM_CR1_CEN;
+        MODBUS_MASTER_TIMER->CR1 &= ~TIM_CR1_CEN;
     }
 
     // ======= DATA RECEIVED =======
     if (modbus_master_usart_ISR & USART_ISR_RXNE_RXFNE)
     {
-        if (rx_msg != NULL)
+        MODBUS_MASTER_TIMER->CR1 &= ~TIM_CR1_CEN;
+        if ((!modbus_RTU_store_byte(rx_msg, MODBUS_MASTER_USART->RDR) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG)) && (NULL != master_frame_error_cb))
         {
-            rx_msg->data[rx_msg->len] = MODBUS_MASTER_USART->RDR;
-            rx_msg->len++;
+            master_frame_error_cb();
         }
-        else
-        {
-            (void)MODBUS_MASTER_USART->RDR;
-        }
-        if (FRAME_RECEIVED == FRAME_DETECTION_FLAG)
-        {
-            if (master_frame_error_cb != NULL)
-                master_frame_error_cb();
-        }
-        MODBUS_MASTER_TIMER->EGR |= TIM_EGR_UG;
-        MODBUS_MASTER_TIMER->CR1 |= TIM_CR1_CEN;
     }
 
 #if MASTER_USE_DMA == OFF
     // ======= TX BUFFER EMPTY =======
-    if (modbus_master_usart_ISR & USART_ISR_TXE_TXFNF)
+    if ((modbus_master_usart_ISR & USART_ISR_TXE_TXFNF) && (MODBUS_MASTER_USART->CR1 & USART_CR1_TXEIE_TXFNFIE))
     {
         if (tx_buf.cur_byte_ptr < tx_buf.last_byte_ptr)
         {
@@ -249,7 +237,7 @@ void MODBUS_MASTER_USART_IRQHandler(void)
 #endif
 
     // ======= TX TRANSFER COMPLETED =======
-    if (modbus_master_usart_ISR & USART_ISR_TC)
+    if ((modbus_master_usart_ISR & USART_ISR_TC) && (MODBUS_MASTER_USART->CR1 & USART_CR1_TCIE))
     {
         if (NULL != master_msg_tx_complete_cb)
             master_msg_tx_complete_cb();
@@ -318,7 +306,7 @@ static void USART_module_config(uint32_t Baud, parity_t parity)
     MODBUS_MASTER_USART->CR3 |= USART_CR3_OVRDIS;
 #endif
     MODBUS_MASTER_USART->BRR = MODBUS_MASTER_USART_CLK_FREQ / Baud;
-    MODBUS_MASTER_USART->RTOR |= get_RTOR_value(Baud);
+    MODBUS_MASTER_USART->RTOR = get_RTOR_value(Baud);
 #if MASTER_USE_DMA == ON
     MODBUS_MASTER_USART->CR3 |= USART_CR3_DMAT;
 #endif
@@ -327,17 +315,12 @@ static void USART_module_config(uint32_t Baud, parity_t parity)
 
 static uint32_t get_RTOR_value(baud_t baud)
 {
-    if (baud <= 19200)
-        return N_USART_SEND_BITS_DELAY;
-    else
+    if (baud <= 19200U)
     {
-        uint32_t q = baud / 9600;
-        q = q * 83;
-        q = q / 10;
-        if (q > 0xFFFFFF)
-            q = 0xFFFFFF;
-        return q;
+        return N_USART_SEND_BITS_DELAY;
     }
+    // Round 750 us up to a whole number of bit periods.
+    return (baud * 3U + 3999U) / 4000U;
 }
 
 static void USART_set_and_enable_interrupts(void)
@@ -359,17 +342,12 @@ static void master_TIMER_init(baud_t baud)
 
 static uint32_t get_ARR_value(baud_t baud)
 {
-    uint32_t q;
-    if (baud <= 19200)
+    // RTO already counted 17 bits of the 38.5 bit gap. The timer counts from zero.
+    if (baud <= 19200U)
     {
-        q = baud / 2400;
-        q = 16042 / q;
+        return (21500000U - 1U) / baud;
     }
-    else
-    {
-        q = 1750;
-    }
-    return q;
+    return 1750U - (1000000ULL * get_RTOR_value(baud)) / baud - 1U;
 }
 
 #if MASTER_USE_DMA == ON

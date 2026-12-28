@@ -53,7 +53,7 @@ static e_modbus_init_t handle_modbus_slave_init(modbus_mode_t mode, baud_t baud_
 static bool slave_ID_is_correct(modbus_device_ID_t slave_ID);
 static void init_modbus_data_buffers_and_queues(modbus_mode_t mode);
 static void register_msg_req_resp_data_buffers(modbus_mode_t mode);
-static e_modbus_status_t init_modbus_driver(modbus_mode_t mode, baud_t baud_rate, parity_t parity);
+static bool modbus_slave_req_len_is_correct(const modbus_req_resp_t *req);
 static void init_modbus_slave_internall_data(modbus_device_ID_t Slave_ID);
 static void modbus_resp_send_callback(void);
 static void modbus_T_1_5_char_expired_callback(void);
@@ -162,11 +162,13 @@ void register_slave_resp_send_event_cb(modbus_event_cb_t callback)
  * @param baud_rate Baud rate for serial communication.
  * @param parity Parity for serial communication.
  * @param slave_ID Modbus slave ID.
+ * @return MODBUS_INIT_OK on success, MODBUS_INIT_INVALID_ARG_ERR for invalid parameters
+ *         or MODBUS_INIT_DRIVER_INIT_ERR for a missing or incomplete driver.
+ * @note A rejected initialization leaves the previous configuration unchanged.
  */
 e_modbus_init_t modbus_slave_init(modbus_mode_t mode, baud_t baud_rate, parity_t parity, modbus_device_ID_t slave_ID)
 {
     e_modbus_init_t init_status = MODBUS_INIT_INVALID_ARG_ERR;
-    slave_RTU_driver = NULL;
     if (validate_init_arguments(mode, baud_rate, parity, slave_ID))
     {
         init_status = handle_modbus_slave_init(mode, baud_rate, parity, slave_ID);
@@ -215,7 +217,7 @@ static void handle_modbus_slave_idle_state(void)
         modbus_ret_t RTU_status;
         TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
         RTU_status = modbus_RTU_recv(slave_msg_ptr->req.data, slave_msg_ptr->req.len, modbus_slave_ID);
-        if (RTU_status != RET_OK)
+        if ((RET_OK != RTU_status) || !modbus_slave_req_len_is_correct(&slave_msg_ptr->req))
         {
             FRAME_ERROR_FLAG = MODBUS_FLAG_SET;
         }
@@ -237,6 +239,7 @@ static void handle_modbus_slave_msg_recived_state(void)
         slave_msg_ptr->req.len = 0;
         slave_manager_state_machine = MODBUS_SLAVE_IDLE;
         FRAME_ERROR_FLAG = MODBUS_FLAG_CLEARED;
+        TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
         TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
     }
     else if ((MODBUS_FLAG_CLEARED == FRAME_ERROR_FLAG) && (MODBUS_FLAG_SET == TIMER_3_5_CHAR_FLAG))
@@ -244,10 +247,10 @@ static void handle_modbus_slave_msg_recived_state(void)
         notify_req_msg_received_event();
         parse_master_request_and_prepare_resp(slave_msg_ptr);
         modbus_RTU_send(slave_msg_ptr->resp.data, &slave_msg_ptr->resp.len, modbus_slave_ID);
-        slave_RTU_driver->send(slave_msg_ptr->resp.data, slave_msg_ptr->resp.len);
         RESP_TRANSMITION_FLAG = MODBUS_FLAG_SET;
         slave_manager_state_machine = MODBUS_SLAVE_TRANSMITTING_RESP;
         TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
+        slave_RTU_driver->send(slave_msg_ptr->resp.data, slave_msg_ptr->resp.len);
     }
     else
     {
@@ -307,14 +310,22 @@ static bool slave_ID_is_correct(modbus_device_ID_t slave_ID)
 
 static e_modbus_init_t handle_modbus_slave_init(modbus_mode_t mode, baud_t baud_rate, parity_t parity, modbus_device_ID_t slave_ID)
 {
-    e_modbus_init_t init_status = MODBUS_INIT_DRIVER_INIT_ERR;
+    const modbus_RTU_driver_struct_t *driver = get_slave_RTU_driver_interface();
+    if (!RTU_driver_is_valid(driver))
+    {
+        return MODBUS_INIT_DRIVER_INIT_ERR;
+    }
+
+    slave_RTU_driver = driver;
     init_modbus_data_buffers_and_queues(mode);
     init_modbus_slave_internall_data(slave_ID);
-    if (init_modbus_driver(mode, baud_rate, parity) == MODBUS_OK)
-    {
-        init_status = MODBUS_INIT_OK;
-    }
-    return init_status;
+    slave_RTU_driver->init(baud_rate, parity);
+    slave_RTU_driver->subscribe_msg_tx_done_cb(modbus_resp_send_callback);
+    slave_RTU_driver->subscribe_t_1_5_char_expired_cb(modbus_T_1_5_char_expired_callback);
+    slave_RTU_driver->subscribe_t_3_5_char_expired_cb(modbus_T_3_5_char_expired_callback);
+    slave_RTU_driver->subscribe_modbus_frame_error_cb(modbus_frame_error_callback);
+    slave_RTU_driver->enable_rcev(&slave_msg_ptr->req);
+    return MODBUS_INIT_OK;
 }
 
 /**
@@ -329,6 +340,8 @@ static void init_modbus_data_buffers_and_queues(modbus_mode_t mode)
 {
     register_msg_req_resp_data_buffers(mode);
     slave_msg_ptr = &slave_msg;
+    slave_msg.req.len = 0;
+    slave_msg.resp.len = 0;
 }
 
 /**
@@ -348,40 +361,21 @@ static void register_msg_req_resp_data_buffers(modbus_mode_t mode)
     }
 }
 
-/**
- * @brief Initializes the Modbus driver based on the specified mode, baud rate, and parity.
- *
- * This function initializes the Modbus driver based on the specified mode (e.g., RTU), baud rate,
- * and parity for serial communication.
- *
- * @param mode Modbus mode (e.g., RTU).
- * @param baud_rate Baud rate for serial communication.
- * @param parity Parity for serial communication.
- */
-static e_modbus_status_t init_modbus_driver(modbus_mode_t mode, baud_t baud_rate, parity_t parity)
+static bool modbus_slave_req_len_is_correct(const modbus_req_resp_t *req)
 {
-    e_modbus_status_t ret = MODBUS_NOK;
-    if (RTU == mode)
+    modbus_fun_code_t fun_code = req->data[MODBUS_FUNCTION_CODE_IDX];
+    if ((MODBUS_WRITE_MULTIPLE_COILS_FUNC_CODE == fun_code) || (MODBUS_WRITE_MULTIPLE_REGISTER_FUNC_CODE == fun_code))
     {
-        slave_RTU_driver = get_slave_RTU_driver_interface();
-        if (RTU_driver_is_valid(slave_RTU_driver))
-        {
-            slave_RTU_driver->init(baud_rate, parity);
-            slave_RTU_driver->enable_rcev(&slave_msg_ptr->req);
-            slave_RTU_driver->subscribe_msg_tx_done_cb(modbus_resp_send_callback);
-            slave_RTU_driver->subscribe_t_1_5_char_expired_cb(modbus_T_1_5_char_expired_callback);
-            slave_RTU_driver->subscribe_t_3_5_char_expired_cb(modbus_T_3_5_char_expired_callback);
-            slave_RTU_driver->subscribe_modbus_frame_error_cb(modbus_frame_error_callback);
-            ret = MODBUS_OK;
-        }
+        return ((req->len >= MODBUS_WRITE_MULTI_REQUEST_LEN + MODBUS_CRC_LEN) && (req->len == MODBUS_WRITE_MULTI_REQUEST_LEN + req->data[MODBUS_REQUEST_BYTE_CNT_IDX] + MODBUS_CRC_LEN));
     }
-    // else if (OTHER_MODE == mode)
-    else
+    if ((MODBUS_READ_COILS_FUNC_CODE <= fun_code) && (MODBUS_WRITE_SINGLE_REGISTER_FUNC_CODE >= fun_code))
     {
-        slave_RTU_driver = NULL;
+        return (req->len == MODBUS_READ_REQUEST_LEN + MODBUS_CRC_LEN);
     }
-    return ret;
+    // Unknown functions are handled by the PDU exception handler.
+    return true;
 }
+
 /**
  * @brief Initializes internal Modbus slave data based on the specified slave ID.
  *

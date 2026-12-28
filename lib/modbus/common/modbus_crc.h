@@ -20,7 +20,7 @@ extern "C"
 
 #include <stdint.h>
 
-    uint16_t calculate_CRC(volatile uint8_t *data_buf, uint32_t data_buf_len);
+    uint16_t calculate_CRC(volatile const uint8_t *data_buf, uint32_t data_buf_len);
 
 #ifdef __cplusplus
 }

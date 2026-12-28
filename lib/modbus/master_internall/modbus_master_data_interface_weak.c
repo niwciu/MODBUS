@@ -1,23 +1,23 @@
 /**
  * @file modbus_master_data_interface_weak.c
- * @author 
+ * @author
  * @brief Provides default weak implementations for Modbus master data interface callbacks.
- * 
- * This file contains empty (stub) implementations of the Modbus master data interface functions. 
- * All functions are marked with the `weak` attribute, which allows the application developer 
+ *
+ * This file contains empty (stub) implementations of the Modbus master data interface functions.
+ * All functions are marked with the `weak` attribute, which allows the application developer
  * to override them with custom implementations without modifying the library itself.
- * 
- * By default, these functions do nothing and simply cast unused parameters to `(void)` 
+ *
+ * By default, these functions do nothing and simply cast unused parameters to `(void)`
  * to avoid compiler warnings.
- * 
+ *
  * Typical usage:
- * - The application can override any of these functions by providing its own non-weak 
+ * - The application can override any of these functions by providing its own non-weak
  *   implementation with the same signature.
  * - If no custom implementation is provided, the weak default (empty) function will be used.
- * 
+ *
  * @version 1.0.0
  * @date 2025-08-26
- * 
+ *
  * @copyright Copyright (c) 2025
  */
 

@@ -32,7 +32,8 @@ add_custom_target(run
 
 add_custom_target(run_ctest
     COMMAND ${CMAKE_COMMAND} -E echo "Running ${PROJECT_NAME} unit tests..."
-    COMMAND ${CMAKE_CTEST_COMMAND} 
+    COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
+    DEPENDS ${PROJECT_NAME}
     COMMENT "Executing ${PROJECT_NAME} via CTest"
     VERBATIM
 )
@@ -87,10 +88,12 @@ if(CPPCHECK_EXECUTABLE)
         COMMAND ${CPPCHECK_EXECUTABLE}
             ../../../${SRC_ROOT_DIR}/${SRC_MODULE_FOLDER_NAME}
             ../../../test/${TEST_MODULE_FOLDER_NAME}
-            -i../../test/${TEST_MODULE_FOLDER_NAME}/out
-            -i../../test/${TEST_MODULE_FOLDER_NAME}/cmocks
+            -i../../../test/${TEST_MODULE_FOLDER_NAME}/out
+            -i../../../test/${TEST_MODULE_FOLDER_NAME}/cmocks
+            --config-exclude=../../../test/unity/
             --enable=all
             --force
+            -DUNIT_TEST
             --std=c99
             --suppress=missingIncludeSystem
             --suppress=missingInclude
@@ -101,7 +104,7 @@ if(CPPCHECK_EXECUTABLE)
 			--checkers-report=cppcheck_checkers_report.txt
 			--error-exitcode=1
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-        COMMENT "Running CppCheck static analysis for src & test directories"
+        COMMENT "Running CppCheck static analysis for library and tests"
         VERBATIM
     )
 else()
@@ -115,7 +118,7 @@ find_program(GCOVR_EXECUTABLE gcovr)
 if(GCOVR_EXECUTABLE)
     message(STATUS "Gcovr found — predefined targets available: \r\n\tccc, \r\n\tccr, \r\n\tccca, \r\n\tccra")
 
-    set(REPORT_DIR ../../reports/CCR)
+    set(REPORT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../reports/CCR)
     set(REPORT_JSON_DIR ${REPORT_DIR}/JSON_ALL)
     set(REPORT_COMMON_HTML_DIR ${REPORT_JSON_DIR}/HTML_OUT)
     set(REPORT_MODULE_DIR ${REPORT_DIR}/${GCOVR_REPORT_SUBFOLDER_NAME})
@@ -187,7 +190,7 @@ if(CLANG_FORMAT_EXECUTABLE)
     message(STATUS "clang-format found — predefined targets: \r\n\tformat, \r\n\tformat_check")
 
     # Zbierz pliki źródłowe do formatowania (ścieżki RELATIVE dla krótszego outputu)
-    file(GLOB FORMAT_SOURCES
+    file(GLOB_RECURSE FORMAT_SOURCES
         RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ../../${SRC_ROOT_DIR}/${SRC_MODULE_FOLDER_NAME}/*.c
         ../../${SRC_ROOT_DIR}/${SRC_MODULE_FOLDER_NAME}/*.h

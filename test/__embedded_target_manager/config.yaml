@@ -5,11 +5,9 @@ build:
 
 module_paths:
   - ../../test
-  - ../../hw
 exclude_modules:
   - unity
   - template
-  - REFILTEC_PE_STM32G070RB_BARE_METAL 
 common_targets:
   - format
   - all
@@ -19,19 +17,3 @@ common_targets:
   - ccc
   - ccmr
   - ccr
-
-additional_targets:
-  WDT:
-    - ccra
-
-# excluded_targets:
-#   UI:
-#     - ccr
-
-
-# Lista raportów, które mają zostać otwarte dodatkowo
-# reports_to_show:
-#   - "CCM"
-#   - "CCR"
-  # - "../reports/CCR/JSON_ALL/html_out/coverage.html"
-
