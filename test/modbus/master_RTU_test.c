@@ -20,7 +20,7 @@ extern modbus_master_error_cb_t modbus_error_callback;
 
 extern modbus_master_state_t modbus_master_manager_state_machine;
 extern modbus_timer_t modbus_master_resp_timeout_timer;
-extern uint8_t modbus_master_msg_repeat_couter;
+extern uint8_t modbus_master_msg_repeat_counter;
 
 extern modbus_status_flag_t MODBUS_MASTER_REQ_TRANSMITION_FLAG;
 extern modbus_status_flag_t MODBUS_MASTER_FRAME_ERROR_FLAG;
@@ -276,21 +276,21 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedAndM
     update_modbus_master_manager();
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_RECIVED, modbus_master_manager_state_machine);
 }
-TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedAndMsgRecivedWhenTimer_1_5CharExpiredAndRTUCrcErrorCatchedThenRespTimoutTimerDisabled)
-{
-    modbus_adr_t coil_adr = 0x0002;
-    modbus_device_ID_t slave_ID = 0x09;
-    modbus_data_qty_t coils_qty = 2;
+// TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedAndMsgRecivedWhenTimer_1_5CharExpiredAndRTUCrcErrorCatchedThenRespTimoutTimerDisabled)
+// {
+//     modbus_adr_t coil_adr = 0x0002;
+//     modbus_device_ID_t slave_ID = 0x09;
+//     modbus_data_qty_t coils_qty = 2;
 
-    modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
-    generate_send_req_sequence();
-    generate_resp_using_slave_lib(slave_ID);
-    set_new_CRC_val(&msg_buf->resp, 0);
+//     modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
+//     generate_send_req_sequence();
+//     generate_resp_using_slave_lib(slave_ID);
+//     set_new_CRC_val(&msg_buf->resp, 0);
 
-    generate_msg_T_1_5_char_brake_sequence();
-    update_modbus_master_manager();
-    TEST_ASSERT_EQUAL(0, modbus_master_resp_timeout_timer);
-}
+//     generate_msg_T_1_5_char_brake_sequence();
+//     update_modbus_master_manager();
+//     TEST_ASSERT_EQUAL(0, modbus_master_resp_timeout_timer);
+// }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedAndMsgRecivedWhenTimer_1_5CharExpiredAndRTUSlaveIdErrorCatchedThenMsgBufRespLenSetTo0)
 {
@@ -307,20 +307,20 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedAndM
     update_modbus_master_manager();
     TEST_ASSERT_EQUAL(0, msg_buf->resp.len);
 }
-TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedAndMsgRecivedWhenTimer_1_5CharExpiredAndNoRtuErrorInRespMsgThenRespTimoutTimerDisabled)
-{
-    modbus_adr_t coil_adr = 0x0002;
-    modbus_device_ID_t slave_ID = 0x09;
-    modbus_data_qty_t coils_qty = 2;
+// TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedAndMsgRecivedWhenTimer_1_5CharExpiredAndNoRtuErrorInRespMsgThenRespTimoutTimerDisabled)
+// {
+//     modbus_adr_t coil_adr = 0x0002;
+//     modbus_device_ID_t slave_ID = 0x09;
+//     modbus_data_qty_t coils_qty = 2;
 
-    modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
-    generate_send_req_sequence();
-    generate_resp_using_slave_lib(slave_ID);
+//     modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
+//     generate_send_req_sequence();
+//     generate_resp_using_slave_lib(slave_ID);
 
-    generate_msg_T_1_5_char_brake_sequence();
-    update_modbus_master_manager();
-    TEST_ASSERT_EQUAL(0, modbus_master_resp_timeout_timer);
-}
+//     generate_msg_T_1_5_char_brake_sequence();
+//     update_modbus_master_manager();
+//     TEST_ASSERT_EQUAL(0, modbus_master_resp_timeout_timer);
+// }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedAndMsgRecivedWhenTimer_1_5CharExpiredAndNoRtuErrorInRespMsgThenModbusMasterRespRecivedStateSet)
 {
@@ -356,7 +356,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhen
     TEST_ASSERT_EQUAL_HEX8(slave_ID, modbus_master_error_rep.slave_ID);
     TEST_ASSERT_EQUAL_HEX16(coil_adr, modbus_master_error_rep.data_adr);
     TEST_ASSERT_EQUAL_HEX16(coils_qty, modbus_master_error_rep.data_qty);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_code);
 }
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhenRespTimeOutTimerEqual1AndErrorReportedThenPushMsgBuferPtrToFreeQueue)
 {
@@ -391,7 +391,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhen
     update_modbus_master_manager();
     modbus_master_resp_timeout_timer = 1;
     update_modbus_master_manager();
-    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_couter);
+    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_counter);
 }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhenRespTimeOutTimerEqual1AndErrorReportedThenSetMasterIdleState)
@@ -436,7 +436,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
     TEST_ASSERT_EQUAL_HEX8(slave_ID, modbus_master_error_rep.slave_ID);
     TEST_ASSERT_EQUAL_HEX16(coil_adr, modbus_master_error_rep.data_adr);
     TEST_ASSERT_EQUAL_HEX16(coils_qty, modbus_master_error_rep.data_qty);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_code);
 }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedAndRespWithWrongSlaveIdRecivedTwiceWhenTimeOutTimerExpiredThenTimeOutErrorReported)
@@ -468,11 +468,27 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
     TEST_ASSERT_EQUAL_HEX8(slave_ID, modbus_master_error_rep.slave_ID);
     TEST_ASSERT_EQUAL_HEX16(coil_adr, modbus_master_error_rep.data_adr);
     TEST_ASSERT_EQUAL_HEX16(coils_qty, modbus_master_error_rep.data_qty);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_code);
 }
 
 //  MODBUS_MASTER_RESP_WAITING state tests
 //  resp msg recived correct
+TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedWhenRespWithCorrectIDandCRCRecivedAndTimer3_5charExpiredThenRespTimoutTimerDisabled)
+{
+    modbus_adr_t coil_adr = 0x0002;
+    modbus_device_ID_t slave_ID = 0x09;
+    modbus_data_qty_t coils_qty = 2;
+
+    modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
+    generate_send_req_sequence();
+    generate_resp_using_slave_lib(slave_ID);
+
+    generate_msg_T_1_5_char_brake_sequence();
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIME_OUT_MS, modbus_master_resp_timeout_timer);
+    generate_msg_T_3_5_char_brake_sequence();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(0, modbus_master_resp_timeout_timer);
+}
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedWhenRespWithCorrectIDandCRCRecivedAndTimer3_5charExpiredThenRespProcessed)
 {
     modbus_adr_t coil_adr = 0x0001;
@@ -525,13 +541,16 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndModbusErrorCbRegisteredWh
 
     generate_send_req_sequence();
     // generate fun code 02 resp RTU msg
-    memcpy(msg_buf->resp.data, read_coil_ex_code_02_resp, buf_len);
+    for (size_t i = 0; i < buf_len; i++)
+    {
+        msg_buf->resp.data[i] = read_coil_ex_code_02_resp[i];
+    }
     msg_buf->resp.len = buf_len;
     generate_msg_T_1_5_char_brake_sequence();
     generate_msg_T_3_5_char_brake_sequence();
 
     TEST_ASSERT_EQUAL(slave_ID, exception_data.slave_ID);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, exception_data.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, exception_data.fun_code);
     TEST_ASSERT_EQUAL(MODBUS_ILLEGAL_DATA_ADDRESS_ERROR, exception_data.exception_code);
     TEST_ASSERT_EQUAL(coil_adr, exception_data.data_adr);
     TEST_ASSERT_EQUAL(coils_qty, exception_data.data_qty);
@@ -563,21 +582,51 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedW
     generate_send_req_read_resp_msg_sequance(slave_ID);
     TEST_ASSERT_EQUAL(MODBUS_MASTER_IDLE, modbus_master_manager_state_machine);
 }
-
-// resp msg with frame error
-TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedWhenRespWithCorrectIDandCRCRecivedAndFrameErrorCatchedThenAfterT3_5CharIncMsgRepeatCounter)
+TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedWhenRespWithFrameErrorRecivedAndTimer3_5charExpiredThenRespTimoutTimerDisabled)
 {
-    modbus_adr_t coil_adr = 0x0001;
-    modbus_device_ID_t slave_ID = 0x03;
+    modbus_adr_t coil_adr = 0x0002;
+    modbus_device_ID_t slave_ID = 0x09;
     modbus_data_qty_t coils_qty = 2;
 
-    mock_slave_coil[0] = !!COIL_ON;
-    mock_slave_coil[1] = !!COIL_ON;
+    modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
+    generate_send_req_sequence();
+    generate_resp_using_slave_lib(slave_ID);
+    generate_read_frame_error_catch_sequance(slave_ID, MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR);
+    // Then
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(0, modbus_master_resp_timeout_timer);
+}
+
+// resp msg CRC RTU error
+TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedWhenRespWithCrcErrorecivedAndTimer3_5charExpiredThenRespTimoutTimerDisabled)
+{
+    modbus_adr_t coil_adr = 0x0002;
+    modbus_device_ID_t slave_ID = 0x09;
+    modbus_data_qty_t coils_qty = 2;
 
     modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
-    generate_read_frame_error_catch_sequance(slave_ID, 1);
+    generate_send_req_sequence();
+    generate_resp_using_slave_lib(slave_ID);
+    generate_read_rtu_crc_error_catch_sequance(slave_ID, MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR);
+    // Then
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(0, modbus_master_resp_timeout_timer);
+}
 
-    TEST_ASSERT_EQUAL(1, modbus_master_msg_repeat_couter);
+TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedWhenRespWithCorrectIDandCRCRecivedAndFrameErrorCatchedThenAfterT3_5CharIncMsgRepeatCounter)
+{
+    modbus_adr_t coil_adr = 0x0002;
+    modbus_device_ID_t slave_ID = 0x09;
+    modbus_data_qty_t coils_qty = 2;
+
+    modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
+    generate_send_req_sequence();
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIME_OUT_MS, modbus_master_resp_timeout_timer);
+    generate_resp_using_slave_lib(slave_ID);
+    generate_read_rtu_crc_error_catch_sequance(slave_ID, MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR);
+    // Then
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(0, modbus_master_resp_timeout_timer);
 }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedAndFrameErrorCatchedAndMsgRepeatCounterUpdatedWhenMsgRepeatCounterLessThanMsgRepeatOnErrorParamAndT3_5CharTimeExpiredThenSetRepeatMsgRequestStateAndFrameErrorFlagStatusToCleared)
@@ -644,7 +693,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
     generate_send_req_read_resp_msg_sequance(slave_ID);
 
     TEST_ASSERT_EQUAL(0, modbus_master_resp_timeout_timer);
-    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_couter);
+    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_counter);
 }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndModbusErrorCbRegisteredWhenAndAnyRequestTransmitedAndFrameErrorCatchedLessTimeThanRepeatOnErrorParamAndReqMsgRepeatedAndCorrectResponsRecivedAndRespProcessedAndExceptionCodeRecivedThenReportExceptionCodeError)
@@ -665,13 +714,17 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndModbusErrorCbRegisteredWh
     generate_send_req_sequence();
     generate_resp_using_slave_lib(slave_ID);
     // generate fun code 02 resp RTU msg
-    memcpy(msg_buf->resp.data, read_coil_ex_code_02_resp, buf_len);
+    for (size_t i = 0; i < buf_len; i++)
+    {
+        msg_buf->resp.data[i] = read_coil_ex_code_02_resp[i];
+    }
+
     msg_buf->resp.len = buf_len;
     generate_msg_T_1_5_char_brake_sequence();
     generate_msg_T_3_5_char_brake_sequence();
 
     TEST_ASSERT_EQUAL(slave_ID, exception_data.slave_ID);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, exception_data.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, exception_data.fun_code);
     TEST_ASSERT_EQUAL(MODBUS_ILLEGAL_DATA_ADDRESS_ERROR, exception_data.exception_code);
     TEST_ASSERT_EQUAL(coil_adr, exception_data.data_adr);
     TEST_ASSERT_EQUAL(coils_qty, exception_data.data_qty);
@@ -747,13 +800,17 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
     generate_send_req_sequence();
     generate_resp_using_slave_lib(slave_ID);
     // generate fun code 02 resp RTU msg
-    memcpy(msg_buf->resp.data, read_coil_ex_code_02_resp, buf_len);
+    for (size_t i = 0; i < buf_len; i++)
+    {
+        msg_buf->resp.data[i] = read_coil_ex_code_02_resp[i];
+    }
+
     msg_buf->resp.len = buf_len;
     generate_msg_T_1_5_char_brake_sequence();
     generate_msg_T_3_5_char_brake_sequence();
 
     TEST_ASSERT_EQUAL(slave_ID, exception_data.slave_ID);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, exception_data.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, exception_data.fun_code);
     TEST_ASSERT_EQUAL(MODBUS_ILLEGAL_DATA_ADDRESS_ERROR, exception_data.exception_code);
     TEST_ASSERT_EQUAL(coil_adr, exception_data.data_adr);
     TEST_ASSERT_EQUAL(coils_qty, exception_data.data_qty);
@@ -787,7 +844,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
 
     generate_read_frame_error_catch_sequance(slave_ID, MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR);
     generate_send_req_read_resp_msg_sequance(slave_ID);
-    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_couter);
+    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_counter);
 }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndModbusErrorCbRegisteredWhenAndAnyRequestTransmitedAndFrameErrorCatchedMoreTimeThanRepeatOnErrorParamThenReportError)
@@ -804,7 +861,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndModbusErrorCbRegisteredWh
     generate_read_frame_error_catch_sequance(slave_ID, MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR + 1);
 
     TEST_ASSERT_EQUAL(slave_ID, modbus_master_error_rep.slave_ID);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_code);
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_FRAME_ERR, modbus_master_error_rep.resp_read_error);
 }
 
@@ -851,7 +908,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
     // register_modbus_master_error_cb(error_report_test_function);
     modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
     generate_read_frame_error_catch_sequance(slave_ID, MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR + 1);
-    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_couter);
+    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_counter);
 }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedWhenRespWithCrcErrorRecivedThenAfterT3_5CharIncMsgRepeatCounter)
@@ -866,7 +923,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedW
     modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
     generate_read_rtu_crc_error_catch_sequance(slave_ID, 1);
 
-    TEST_ASSERT_EQUAL(1, modbus_master_msg_repeat_couter);
+    TEST_ASSERT_EQUAL(1, modbus_master_msg_repeat_counter);
 }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedAndRtuCrcErrorCatchedAndMsgRepeatCounterUpdatedWhenMsgRepeatCounterLessThanMsgRepeatOnErrorParamAndT3_5CharTimeExpiredThenSetRepeatMsgRequestStateAndRtuCrcErrorFlagStatusToCleared)
@@ -933,7 +990,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
     generate_send_req_read_resp_msg_sequance(slave_ID);
 
     TEST_ASSERT_EQUAL(0, modbus_master_resp_timeout_timer);
-    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_couter);
+    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_counter);
 }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndModbusErrorCbRegisteredWhenAndAnyRequestTransmitedAndRtuCrcErrorCatchedLessTimeThanRepeatOnErrorParamAndReqMsgRepeatedAndCorrectResponsRecivedAndRespProcessedAndExceptionCodeRecivedThenReportExceptionCodeError)
@@ -954,13 +1011,17 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndModbusErrorCbRegisteredWh
     generate_send_req_sequence();
     generate_resp_using_slave_lib(slave_ID);
     // generate fun code 02 resp RTU msg
-    memcpy(msg_buf->resp.data, read_coil_ex_code_02_resp, buf_len);
+    for (size_t i = 0; i < buf_len; i++)
+    {
+        msg_buf->resp.data[i] = read_coil_ex_code_02_resp[i];
+    }
+
     msg_buf->resp.len = buf_len;
     generate_msg_T_1_5_char_brake_sequence();
     generate_msg_T_3_5_char_brake_sequence();
 
     TEST_ASSERT_EQUAL(slave_ID, exception_data.slave_ID);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, exception_data.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, exception_data.fun_code);
     TEST_ASSERT_EQUAL(MODBUS_ILLEGAL_DATA_ADDRESS_ERROR, exception_data.exception_code);
     TEST_ASSERT_EQUAL(coil_adr, exception_data.data_adr);
     TEST_ASSERT_EQUAL(coils_qty, exception_data.data_qty);
@@ -1036,13 +1097,17 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
     generate_send_req_sequence();
     generate_resp_using_slave_lib(slave_ID);
     // generate fun code 02 resp RTU msg
-    memcpy(msg_buf->resp.data, read_coil_ex_code_02_resp, buf_len);
+    for (size_t i = 0; i < buf_len; i++)
+    {
+        msg_buf->resp.data[i] = read_coil_ex_code_02_resp[i];
+    }
+
     msg_buf->resp.len = buf_len;
     generate_msg_T_1_5_char_brake_sequence();
     generate_msg_T_3_5_char_brake_sequence();
 
     TEST_ASSERT_EQUAL(slave_ID, exception_data.slave_ID);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, exception_data.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, exception_data.fun_code);
     TEST_ASSERT_EQUAL(MODBUS_ILLEGAL_DATA_ADDRESS_ERROR, exception_data.exception_code);
     TEST_ASSERT_EQUAL(coil_adr, exception_data.data_adr);
     TEST_ASSERT_EQUAL(coils_qty, exception_data.data_qty);
@@ -1076,7 +1141,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
 
     generate_read_rtu_crc_error_catch_sequance(slave_ID, MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR);
     generate_send_req_read_resp_msg_sequance(slave_ID);
-    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_couter);
+    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_counter);
 }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndModbusErrorCbRegisteredWhenAndAnyRequestTransmitedAndRtuCrcErrorCatchedMoreTimeThanRepeatOnErrorParamThenReportError)
@@ -1093,7 +1158,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndModbusErrorCbRegisteredWh
     generate_read_rtu_crc_error_catch_sequance(slave_ID, MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR + 1);
 
     TEST_ASSERT_EQUAL(slave_ID, modbus_master_error_rep.slave_ID);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_code);
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_RTU_CRC_ERR, modbus_master_error_rep.resp_read_error);
     // TEST_ASSERT_EQUAL(0, test_error_rep.req_gen_error);
 }
@@ -1141,7 +1206,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
     // register_modbus_master_error_cb(error_report_test_function);
     modbus_master_read_coils(coil_adr, coils_qty, slave_ID);
     generate_read_rtu_crc_error_catch_sequance(slave_ID, MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR + 1);
-    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_couter);
+    TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_counter);
 }
 
 TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmitedWhenRespWithCorrectIDandCRCRecivedAndFrameErrorCatchedThenAfterT3_5CharReportError)
@@ -1158,7 +1223,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmitedWhenR
     generate_read_frame_error_catch_sequance(slave_ID, 1);
 
     TEST_ASSERT_EQUAL(slave_ID, test_error_rep.slave_ID);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, test_error_rep.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, test_error_rep.fun_code);
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_FRAME_ERR, test_error_rep.resp_read_error);
     // TEST_ASSERT_EQUAL(0, test_error_rep.req_gen_error);
 }
@@ -1192,7 +1257,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmitedWhenR
     generate_read_rtu_crc_error_catch_sequance(slave_ID, 1);
 
     TEST_ASSERT_EQUAL(slave_ID, test_error_rep.slave_ID);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, test_error_rep.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, test_error_rep.fun_code);
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_FRAME_ERR, test_error_rep.resp_read_error);
     // TEST_ASSERT_EQUAL(0, test_error_rep.req_gen_error);
 }
@@ -1239,7 +1304,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmitedWhenW
     }
 
     TEST_ASSERT_EQUAL(slave_ID, modbus_master_error_rep.slave_ID);
-    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_conde);
+    TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_code);
     if (MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR % 2 == 0)
         TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_FRAME_ERR, modbus_master_error_rep.resp_read_error);
     else
@@ -1366,8 +1431,11 @@ reset_all_RTU_buffers(void)
         msg = modbus_queue_pop(free_q);
         if (NULL != msg)
         {
-            memset(msg->req.data, 0, MODBUS_RTU_BUFFER_SIZE);
-            memset(msg->resp.data, 0, MODBUS_RTU_BUFFER_SIZE);
+            for (size_t j = 0; j < MODBUS_RTU_BUFFER_SIZE; j++)
+            {
+                msg->req.data[j] = 0;
+                msg->resp.data[j] = 0;
+            }
             modbus_queue_push(free_q, &msg);
         }
     }

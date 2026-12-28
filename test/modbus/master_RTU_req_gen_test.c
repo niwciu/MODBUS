@@ -22,7 +22,7 @@ extern modbus_msg_t *msg_buf;
 extern modbus_status_flag_t MODBUS_MASTER_REQ_TRANSMITION_FLAG;
 extern modbus_master_state_t modbus_master_manager_state_machine;
 extern modbus_timer_t modbus_master_resp_timeout_timer;
-extern uint8_t modbus_master_msg_repeat_couter;
+extern uint8_t modbus_master_msg_repeat_counter;
 
 extern modbus_status_flag_t MODBUS_MASTER_FRAME_ERROR_FLAG;
 
@@ -62,7 +62,7 @@ TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusReadHoldin
     TEST_ASSERT_NOT_NULL(tx_rx_msg_buf);
     TEST_ASSERT_EQUAL(expected_msg_len, tx_rx_msg_buf->req.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_master_request, tx_rx_msg_buf->req.data, tx_rx_msg_buf->req.len);
-    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SEND_TO_QUEUE, ret_status);
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SENDED_TO_QUEUE, ret_status);
 }
 
 TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusReadHoldingRegistersWithProperParametersAndNoFreeMsgBuffersAreAvailableThenReturnFreeQueueEmptyErr)
@@ -115,7 +115,7 @@ TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusReadInputR
     TEST_ASSERT_NOT_NULL(tx_rx_msg_buf);
     TEST_ASSERT_EQUAL(expected_msg_len, tx_rx_msg_buf->req.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_master_request, tx_rx_msg_buf->req.data, tx_rx_msg_buf->req.len);
-    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SEND_TO_QUEUE, ret_status);
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SENDED_TO_QUEUE, ret_status);
 }
 
 TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusReadInputRegistersWithProperParametersAndNoFreeMsgBuffersAreAvailableThenReturnFreeQueueEmptyErr)
@@ -169,7 +169,7 @@ TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusReadCoilsW
     TEST_ASSERT_NOT_NULL(tx_rx_msg_buf);
     TEST_ASSERT_EQUAL(expected_msg_len, tx_rx_msg_buf->req.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_master_request, tx_rx_msg_buf->req.data, tx_rx_msg_buf->req.len);
-    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SEND_TO_QUEUE, ret_status);
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SENDED_TO_QUEUE, ret_status);
 }
 
 TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusReadCoilsWithProperParametersAndNoFreeMsgBuffersAreAvailableThenReturnFreeQueueEmptyErr)
@@ -220,7 +220,7 @@ TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusReadDisInW
     TEST_ASSERT_NOT_NULL(tx_rx_msg_buf);
     TEST_ASSERT_EQUAL(expected_msg_len, tx_rx_msg_buf->req.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_master_request, tx_rx_msg_buf->req.data, tx_rx_msg_buf->req.len);
-    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SEND_TO_QUEUE, ret_status);
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SENDED_TO_QUEUE, ret_status);
 }
 
 TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusReadDisInWithProperParametersAndNoFreeMsgBuffersAreAvailableThenReturnFreeQueueEmptyErr)
@@ -274,7 +274,7 @@ TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusWriteSingl
     TEST_ASSERT_NOT_NULL(tx_rx_msg_buf);
     TEST_ASSERT_EQUAL(expected_msg_len, tx_rx_msg_buf->req.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_master_request, tx_rx_msg_buf->req.data, tx_rx_msg_buf->req.len);
-    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SEND_TO_QUEUE, ret_status);
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SENDED_TO_QUEUE, ret_status);
 }
 
 TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusWriteSingleCoilWithProperParametersAndNoFreeMsgBuffersAreAvailableThenReturnFreeQueueEmptyErr)
@@ -313,7 +313,7 @@ TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusWriteSingl
     TEST_ASSERT_NOT_NULL(tx_rx_msg_buf);
     TEST_ASSERT_EQUAL(expected_msg_len, tx_rx_msg_buf->req.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_master_request, tx_rx_msg_buf->req.data, tx_rx_msg_buf->req.len);
-    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SEND_TO_QUEUE, ret_status);
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SENDED_TO_QUEUE, ret_status);
 }
 
 TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusWriteSingleRegisterWithProperParametersAndNoFreeMsgBuffersAreAvailableThenReturnFreeQueueEmptyErr)
@@ -351,7 +351,7 @@ TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusWriteMulti
     TEST_ASSERT_NOT_NULL(tx_rx_msg_buf);
     TEST_ASSERT_EQUAL(expected_msg_len, tx_rx_msg_buf->req.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_master_request, tx_rx_msg_buf->req.data, tx_rx_msg_buf->req.len);
-    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SEND_TO_QUEUE, ret_status);
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SENDED_TO_QUEUE, ret_status);
     // TEST_ASSERT_EQUAL(hreg_data, tx_rx_msg_buf->rw_data_ptr);
 }
 
@@ -405,7 +405,7 @@ TEST(Master_RTU_req_gen_test, GivenModbusMasterInRTUmodeInitWhenModbusWriteMulti
     TEST_ASSERT_NOT_NULL(tx_rx_msg_buf);
     TEST_ASSERT_EQUAL(expected_msg_len, tx_rx_msg_buf->req.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected_master_request, tx_rx_msg_buf->req.data, tx_rx_msg_buf->req.len);
-    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SEND_TO_QUEUE, ret_status);
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_REQUEST_SENDED_TO_QUEUE, ret_status);
     // TEST_ASSERT_EQUAL(coils_data, tx_rx_msg_buf->rw_data_ptr);
 }
 
@@ -451,8 +451,11 @@ static void reset_all_RTU_buffers(void)
         msg = modbus_queue_pop(free_q);
         if (NULL != msg)
         {
-            memset(msg->req.data, 0, MODBUS_RTU_BUFFER_SIZE);
-            memset(msg->resp.data, 0, MODBUS_RTU_BUFFER_SIZE);
+            for (size_t j = 0; j < MODBUS_RTU_BUFFER_SIZE; j++)
+            {
+                msg->req.data[j] = 0;
+                msg->resp.data[j] = 0;
+            }
             modbus_queue_push(free_q, &msg);
         }
     }

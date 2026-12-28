@@ -26,7 +26,7 @@ set(CUSTOM_TARGETS_FILE_DIR ./custom_targets.cmake)
 # Allow assembler
 enable_language(ASM)
 
-project(STM32G070RB_MODBUS_MASTER_HW_TEST)
+project(STM32G070RB_MODBUS_MASTER)
 
 set(INCLUDE_DIRS
 Core
@@ -37,12 +37,11 @@ Drivers
 Drivers/CMSIS
 Drivers/CMSIS/Device
 Drivers/CMSIS/Include
-Drivers/CMSIS/STM32G0_Drivers
-Drivers/STM32G0_Drivers/core_init
 
-../../src
-../../src/common
-../../src/master_internall
+../src
+../../lib/modbus
+../../lib/modbus/common
+../../lib/modbus/master_internall
 
 ../lib
 
@@ -54,19 +53,21 @@ set(C_SRCS
     Core/Src/syscalls.c
     Core/Src/sysmem.c
     Core/Src/modbus_master_data_interface.c
-    Drivers/STM32G0_Drivers/core_init/core_init.c
-    Drivers/STM32G0_Drivers/modbus_driver_interface.c
+    Core/Src/core_init.c
+    Core/Src/modbus_driver_interface.c
+    ../src/main_app_master.c
 
-    ../../src/master_internall/modbus_master_PDU.c
-    ../../src/master_internall/modbus_master_RTU.c
-    ../../src/master_internall/modbus_queue.c
-    ../../src/master_internall/modbus_master_PDU.c
-    ../../src/common/modbus_RTU.c
-    ../../src/common/modbus_crc.c
-    ../../src/common/buf_rw.c
-    ../../src/common/modbus_PDU_common.c
+    ../../lib/modbus/master_internall/modbus_master_PDU.c
+    ../../lib/modbus/master_internall/modbus_master_RTU.c
+    ../../lib/modbus/master_internall/modbus_queue.c
+    ../../lib/modbus/master_internall/modbus_master_PDU.c
+    ../../lib/modbus/master_internall/modbus_master_data_interface_weak.c
+    ../../lib/modbus/common/modbus_RTU.c
+    ../../lib/modbus/common/modbus_crc.c
+    ../../lib/modbus/common/buf_rw.c
+    ../../lib/modbus/common/modbus_PDU_common.c
 
-    ../../src/modbus_master.c
+    ../../lib/modbus/modbus_master.c
 
 
 

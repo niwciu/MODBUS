@@ -15,8 +15,8 @@
 
 typedef struct
 {
-    modbus_buf_t *cur_byte_ptr;
-    modbus_buf_t *last_byte_ptr;
+    volatile const modbus_buf_t *cur_byte_ptr;
+    volatile const modbus_buf_t *last_byte_ptr;
 } tx_buf_t;
 typedef enum
 {
@@ -31,13 +31,18 @@ driver_subscr_cb_t slave_frame_error_cb = NULL;
 
 driver_timer_status_t FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 
-modbus_req_resp_t *rx_msg = NULL;
+modbus_req_resp_t *volatile rx_msg = NULL;
 tx_buf_t tx_buf;
 
-modbus_buf_t mock_slave_tx_buffer[MODBUS_RTU_BUFFER_SIZE];
 
 static void slave_usart_init(baud_t baud, parity_t parity);
-static void slave_usart_send(modbus_buf_t *tx_msg, modbus_buf_size_t msg_len);
+static void slave_usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t msg_len);
+static void slave_disable_usart_rx_interrupt(void)
+{
+    MODBUS_USART->CR1 &= ~USART_CR1_RXNEIE_RXFNEIE;
+    rx_msg = NULL;
+}
+
 static void slave_enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf);
 static void slave_t_1_5_char_expired_callback_subscribe(driver_subscr_cb_t callback);
 static void slave_msg_tx_done_callback_subscribe(driver_subscr_cb_t callback);
@@ -56,7 +61,7 @@ static const modbus_RTU_driver_struct_t slave_RTU_driver_interface = {
     slave_usart_init,
     slave_usart_send,
     slave_enable_usart_rx_interrupt,
-    NULL,
+    slave_disable_usart_rx_interrupt,
     slave_t_1_5_char_expired_callback_subscribe,
     slave_msg_tx_done_callback_subscribe,
     slave_t_3_5_char_expired_callback_subscribe,
@@ -78,7 +83,7 @@ static void slave_usart_init(uint32_t Baud, parity_t parity)
     FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 }
 
-static void slave_usart_send(modbus_buf_t *tx_msg, modbus_buf_size_t msg_len)
+static void slave_usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t msg_len)
 {
     if ((tx_msg != NULL) && (msg_len > 0))
     {
@@ -112,21 +117,27 @@ static void slave_msg_frame_erroro_callback_subscribe(driver_subscr_cb_t callbac
 
 void MODBUS_USART_IRQHandler(void)
 {
-    // ToDo check in documentation which interrupt need to be also take cared -> errors overrun etc
-    if ((MODBUS_USART->ISR) & USART_ISR_RXNE_RXFNE)
+    uint32_t modbus_slave_usart_ISR = MODBUS_USART->ISR;
+    if (modbus_slave_usart_ISR & USART_ISR_RTOF)
     {
-
-        rx_msg->data[rx_msg->len] = MODBUS_USART->RDR;
-        rx_msg->len++;
-
-        if ((FRAME_RECEIVED == FRAME_DETECTION_FLAG)) // timer 3,5 odliczyl
+        MODBUS_USART->ICR = USART_ICR_RTOCF;
+        MODBUS_TIMER->EGR = TIM_EGR_UG;
+        MODBUS_TIMER->CR1 |= TIM_CR1_CEN;
+        if (NULL != slave_t_1_5_char_break_cb)
+        {
+            slave_t_1_5_char_break_cb();
+        }
+        FRAME_DETECTION_FLAG = FRAME_RECEIVED;
+    }
+    if (modbus_slave_usart_ISR & USART_ISR_RXNE_RXFNE)
+    {
+        MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
+        if ((!modbus_RTU_store_byte(rx_msg, MODBUS_USART->RDR) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG)) && (NULL != slave_frame_error_cb))
         {
             slave_frame_error_cb();
         }
-        MODBUS_TIMER->EGR |= TIM_EGR_UG;
-        MODBUS_TIMER->CR1 |= TIM_CR1_CEN;
     }
-    if ((MODBUS_USART->ISR) & USART_ISR_TXE_TXFNF)
+    if ((modbus_slave_usart_ISR & USART_ISR_TXE_TXFNF) && (MODBUS_USART->CR1 & USART_CR1_TXEIE_TXFNFIE))
     {
         if (tx_buf.cur_byte_ptr < tx_buf.last_byte_ptr)
         {
@@ -135,19 +146,15 @@ void MODBUS_USART_IRQHandler(void)
         }
         else
         {
-            // koniec nadawania
-            MODBUS_USART->CR1 &= ~(USART_CR1_TXEIE_TXFNFIE);
-            slave_msg_tx_complete_cb();
+            MODBUS_USART->CR1 &= ~USART_CR1_TXEIE_TXFNFIE;
+            MODBUS_USART->CR1 |= USART_CR1_TCIE;
         }
     }
-    if ((MODBUS_USART->ISR) & USART_ISR_RTOF)
+    if ((modbus_slave_usart_ISR & USART_ISR_TC) && (MODBUS_USART->CR1 & USART_CR1_TCIE))
     {
-        if (NULL != slave_t_1_5_char_break_cb)
-        {
-            slave_t_1_5_char_break_cb();
-        }
-        FRAME_DETECTION_FLAG = FRAME_RECEIVED;
-        // MODBUS_USART->ICR |= USART_ICR_RTOCF; // jakby to przerwanie kasować dopiero w timerze 7
+        MODBUS_USART->CR1 &= ~USART_CR1_TCIE;
+        MODBUS_USART->ICR = USART_ICR_TCCF;
+        slave_msg_tx_complete_cb();
     }
 }
 
@@ -155,7 +162,10 @@ void MODBUS_TIMER_IRQHandler(void)
 {
     if (MODBUS_TIMER->SR & TIM_SR_UIF)
     {
-        slave_t_3_5_char_break_cb();
+        if (NULL != slave_t_3_5_char_break_cb)
+        {
+            slave_t_3_5_char_break_cb();
+        }
         FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
         MODBUS_USART->ICR |= USART_ICR_RTOCF; // dopiero tutaj odblokowuje przerwanie od t1,5char
         MODBUS_TIMER->SR &= ~TIM_SR_UIF;
@@ -200,23 +210,18 @@ static void USART_module_config(uint32_t Baud, parity_t parity)
     // set expected baudrate
     MODBUS_USART->BRR = MODBUS_USART_CLK_FREQ / Baud; // for over8=1 CLk_FRE must be multiply by 2
     // set modbus delay for recognizing end of frame
-    MODBUS_USART->RTOR |= get_RTOR_value(Baud);
+    MODBUS_USART->RTOR = get_RTOR_value(Baud);
     // enable usart module
     MODBUS_USART->CR1 |= (USART_CR1_UE);
 }
 static uint32_t get_RTOR_value(baud_t baud)
 {
-    if (baud <= 19200)
-        return N_USART_SEND_BITS_DELAY; // 11 bits * 1,5 char
-    else
+    if (baud <= 19200U)
     {
-        uint32_t q = baud / 9600;
-        q = q * 83;
-        q = q / 10;
-        if (q > 0xFFFFFF)
-            q = 0xFFFFFF;
-        return q;
+        return N_USART_SEND_BITS_DELAY;
     }
+    // Round 750 us up to a whole number of bit periods.
+    return (baud * 3U + 3999U) / 4000U;
 }
 // static void USART_data_init(void)
 // {
@@ -241,15 +246,10 @@ static void TIMER7_init(baud_t baud)
 }
 static uint32_t get_ARR_value(baud_t baud)
 {
-    uint32_t q;
-    if (baud <= 19200)
+    // RTO already counted 17 bits of the 38.5 bit gap. The timer counts from zero.
+    if (baud <= 19200U)
     {
-        q = baud / 2400;
-        q = 16042 / q;
+        return (21500000U - 1U) / baud;
     }
-    else
-    {
-        q = 1750; // value in ms
-    }
-    return q;
+    return 1750U - (1000000ULL * get_RTOR_value(baud)) / baud - 1U;
 }

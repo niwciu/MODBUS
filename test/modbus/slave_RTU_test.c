@@ -11,12 +11,16 @@ TEST_GROUP(Slave_RTU_test);
 extern modbus_slave_state_t slave_manager_state_machine;
 extern modbus_msg_t *slave_msg_ptr;
 
+extern modbus_event_cb_t req_msg_recived_event_cb;
+extern modbus_event_cb_t resp_msg_send_event_cb;
+
 modbus_device_ID_t device_ID = 0x12;
 baud_t baud = 38400;
 parity_t parity = ODD;
 modbus_mode_t mode = RTU;
 
 static void modify_CRC_in_msg_frame(void);
+static void dummy_cb(void);
 
 TEST_SETUP(Slave_RTU_test)
 {
@@ -280,6 +284,26 @@ TEST(Slave_RTU_test, GivenModbusSlaveInitAndReadCoilsReqWithProperSlaveIdAndProp
     TEST_ASSERT_EQUAL(MODBUS_SLAVE_IDLE, slave_manager_state_machine);
 }
 
+TEST(Slave_RTU_test, GivenReqMsgRecidecEventCbEqualNullWhenDummyCbRegisterToSlaveReqRecivedEventCbThenReqMsgRecidecEventCbEqualDummyCb)
+{
+    // Given
+    req_msg_recived_event_cb = NULL;
+    // When
+    register_slave_req_recived_event_cb(dummy_cb);
+    // Then
+    TEST_ASSERT_EQUAL(dummy_cb, req_msg_recived_event_cb);
+}
+
+TEST(Slave_RTU_test, GivenRespMsgSendEventCbEqualNullWhenDummyCbRegisterToSlaveRespSendEventCbThenRespMsgSendEventCbEqualDummyCb)
+{
+    // Given
+    resp_msg_send_event_cb = NULL;
+    // When
+    register_slave_resp_send_event_cb(dummy_cb);
+    // Then
+    TEST_ASSERT_EQUAL(dummy_cb, resp_msg_send_event_cb);
+}
+
 // TEST(Slave_RTU_test, )
 // {
 //     TEST_FAIL_MESSAGE("ADDED_NEW_TEST")
@@ -296,4 +320,7 @@ static void modify_CRC_in_msg_frame(void)
     CRC = read_u16_from_buf(&slave_msg_ptr->req.data[slave_msg_ptr->req.len - 2]);
     CRC++;
     write_u16_to_buf(&slave_msg_ptr->req.data[slave_msg_ptr->req.len - 2], CRC);
+}
+static void dummy_cb(void)
+{
 }

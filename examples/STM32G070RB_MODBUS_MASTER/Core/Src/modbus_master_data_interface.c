@@ -18,11 +18,11 @@ extern modbus_reg_t prev_hreg_val;
 
 void modbus_master_coil_read(modbus_device_ID_t slave_adr, modbus_adr_t data_adr, modbus_coil_disin_t disin_val)
 {
-    if( SLAVE_ADDRES_EXAMPLE_NODE == slave_adr)
+    if (SLAVE_ADDRES_EXAMPLE_NODE == slave_adr)
     {
-        if(READ_COIL_ADR == data_adr)
+        if (READ_COIL_ADR == data_adr)
         {
-            readed_coil= disin_val;
+            readed_coil = disin_val;
         }
     }
 }
