@@ -20,6 +20,7 @@ static driver_subscr_cb_t frame_error_cb = NULL;
 static volatile driver_timer_status_t FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 
 static volatile bool rx_activity;
+static volatile bool waiting_for_tx_complete;
 static modbus_req_resp_t *volatile rx_msg = NULL;
 
 static void usart_init(baud_t baud, parity_t parity);
@@ -82,6 +83,7 @@ bool MODBUS_PORT(baud_rate_is_correct)(baud_t baud)
 
 static void usart_init(uint32_t Baud, parity_t parity)
 {
+    waiting_for_tx_complete = false;
     rx_msg = NULL;
     USART_GPIO_init();
     USART_module_config(Baud, parity);
@@ -110,6 +112,12 @@ static void usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t ms
         return;
     }
     MODBUS_USART->CR1 = tx_config;
+    if (waiting_for_tx_complete && (NULL != rx_msg))
+    {
+        rx_msg->len = 0;
+        MODBUS_USART->RQR = USART_RQR_RXFRQ;
+        MODBUS_USART->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
+    }
     FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
     MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
     MODBUS_TIMER->SR &= ~TIM_SR_UIF;
@@ -117,6 +125,14 @@ static void usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t ms
     modbus_DE_set();
     modbus_tx_start(tx_msg, msg_len);
     __set_PRIMASK(primask);
+}
+
+bool MODBUS_PORT(bind_rx_buffer)(modbus_req_resp_t *recv_buf)
+{
+    // During recovery RX activity still blocks TX, but it is not a response.
+    waiting_for_tx_complete = true;
+    rx_msg = recv_buf;
+    return true;
 }
 
 static void enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf)
@@ -128,6 +144,7 @@ static void enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf)
 static void disable_usart_rx_interrupt(void)
 {
     MODBUS_USART->CR1 &= ~(USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE | USART_CR1_RTOIE);
+    waiting_for_tx_complete = false;
     rx_msg = NULL;
 }
 
@@ -169,6 +186,7 @@ void modbus_restore_rx(void)
 
 void modbus_tx_complete(void)
 {
+    waiting_for_tx_complete = false;
     MODBUS_USART->RQR = USART_RQR_RXFRQ;
     modbus_restore_rx();
     if (NULL != msg_tx_complete_cb)
@@ -235,7 +253,11 @@ void MODBUS_USART_IRQHandler(void)
     if ((NULL != rx_msg) && (modbus_usart_ISR & USART_ISR_RXNE_RXFNE))
     {
         MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
-        if ((!modbus_RTU_store_byte(rx_msg, MODBUS_USART->RDR) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG)) && (NULL != frame_error_cb))
+        if (waiting_for_tx_complete)
+        {
+            (void)MODBUS_USART->RDR;
+        }
+        else if ((!modbus_RTU_store_byte(rx_msg, MODBUS_USART->RDR) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG)) && (NULL != frame_error_cb))
         {
             frame_error_cb();
         }

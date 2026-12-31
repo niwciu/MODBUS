@@ -18,6 +18,9 @@ extern void (*mock_hreg_callback)(void);
 bool master_tx_active(void);
 bool slave_tx_active(void);
 void master_timer_EVENT(void);
+void master_pending_byte(void);
+void master_pending_timer(void);
+void master_check_frame_timer(void);
 void master_busy_EVENT(void);
 void master_receive_byte(modbus_buf_t data);
 void master_check_gap(void);
@@ -224,6 +227,25 @@ TEST(Modbus_integration_test, GivenFrameAfterDeadlineThenMasterReportsTimeout)
     check_deadline(MODBUS_MASTER_RESP_TIME_OUT_MS + 1, false);
 }
 
+TEST(Modbus_integration_test, GivenPendingByteBeforeRequestThenOnlyTheResponseIsReceived)
+{
+    for (int i = 0; i < 2; i++)
+    {
+        master_pending_byte();
+        start_read();
+        send_req();
+        slave_send_frame(resp, 7);
+        check_modbus_request();
+        master_receive_frame(resp, 7);
+        update_modbus_master_manager();
+        update_modbus_master_manager();
+        master_timer_EVENT();
+        update_modbus_master_manager();
+        TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+        mock_master_holding_reg[0] = 0;
+    }
+}
+
 static void request_received(void)
 {
     read_events++;
@@ -325,6 +347,37 @@ static void receive_fragment(void)
 static void set_busy(void)
 {
     master_set_busy(true);
+}
+
+TEST(Modbus_integration_test, GivenOldFrameTimerAtRecoveryThenOnlyNewGapAllowsRetry)
+{
+    wait_for_retry();
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    receive_fragment();
+    master_pending_timer();
+    update_modbus_master_manager();
+    master_check_gap();
+    update_modbus_master_manager();
+    TEST_ASSERT_FALSE(master_tx_active());
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    send_req();
+    slave_send_frame(resp, 7);
+    check_modbus_request();
+    for (int i = 0; i < MODBUS_MASTER_RESP_TIME_OUT_MS - 3; i++)
+    {
+        update_modbus_master_timout_timer();
+    }
+    master_receive_frame(resp, 7);
+    master_check_frame_timer();
+    update_modbus_master_manager();
+    update_modbus_master_timout_timer();
+    update_modbus_master_timout_timer();
+    master_timer_EVENT();
+    update_modbus_master_timout_timer();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
 }
 
 static void check_deferred_retry(void (*event)(void), bool before_enable)

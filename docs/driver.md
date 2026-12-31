@@ -13,6 +13,21 @@ Compare the [port configuration](port.md) with `examples/modbus driver templates
 
 By default a driver can clear callbacks in `init`. The library subscribes once after initialization, before RX or TX. If your driver needs callbacks during `init`, as the STM32 port does, return `true` from the private hook `bool master_subscribe_before_init(void)` or `bool slave_subscribe_before_init(void)` in the interface module. In this case preserve callbacks in `init`. There is no second subscription.
 
+## STM32 RX and timer ownership
+
+| State | RX | Timer |
+| --- | --- | --- |
+| Master idle | No response buffer | Off |
+| Preparing a request | Bind buffer only | Off |
+| TX active | Discard echo | Off |
+| Waiting for a response | Open at USART TC | Remaining interval after RTOF |
+| DMA drain | Ignore echo | Drain TDR and shift register |
+| Recovery | Observe traffic | Full 3.5T |
+| Retry ready | Traffic invalidates permission to send | Frame timing restored |
+| Slave listening | Open at init or after TX | Remaining interval after RTOF |
+
+STM32 uses the private `master_bind_rx_buffer()` hook. Existing drivers keep `enable_rcev`. Clear stale data only after accepting TX. The manager must preserve bytes received after TC. When switching timer use, preserve PRIMASK, stop the old timer and clear UIF before changing state and arming the new interval. Restore PRIMASK last.
+
 ## TX and errors
 
 On G474 enable both DMA1 and DMAMUX1 clocks in RCC. After DMA TC wait for USART TC. Release software DE before the success callback. The USART controls hardware DE. TEIF takes priority over TCIF and aborts the attempt without confirming delivery. The master applies the frame error retry limit. The slave resumes reception without a response sent event.

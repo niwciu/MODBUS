@@ -149,13 +149,39 @@ void MODBUS_PORT(drain_tx)(bool tc)
 #endif
 
 #ifdef TEST_TX_ENTRY
+static bool stale_byte;
+static bool old_timer;
+
+void master_pending_byte(void)
+{
+    TEST_ASSERT_TRUE(usart.CR1 & USART_CR1_RE);
+    TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
+    usart.RQR = 0;
+    usart.RDR = 0x55;
+    usart.ISR = USART_ISR_RXNE_RXFNE;
+    stale_byte = true;
+}
+
+void master_pending_timer(void)
+{
+    TEST_ASSERT_TRUE(timer.CR1 & TIM_CR1_CEN);
+    TEST_ASSERT_EQUAL_UINT32(2239, timer.ARR);
+    old_timer = true;
+}
+
+void master_check_frame_timer(void)
+{
+    TEST_ASSERT_FALSE(old_timer);
+    TEST_ASSERT_EQUAL_UINT32(2239, timer.ARR);
+}
+
 static void (*tx_event)(void);
 static void *event_entry;
 
 void master_set_tx_event(void (*event)(void), bool before_enable)
 {
     tx_event = event;
-    event_entry = before_enable ? (void *)enable_usart_rx_interrupt : (void *)usart_send;
+    event_entry = before_enable ? (void *)master_bind_rx_buffer : (void *)usart_send;
 }
 
 void master_set_claim_event(void (*event)(void))
@@ -167,6 +193,39 @@ void master_set_claim_event(void (*event)(void))
 void __attribute__((no_instrument_function)) __cyg_profile_func_enter(void *function, void *caller)
 {
     (void)caller;
+    if (stale_byte && (function == (void *)usart_send))
+    {
+        stale_byte = false;
+        if (usart.RQR & USART_RQR_RXFRQ)
+        {
+            usart.ISR = 0;
+        }
+        if (usart.CR1 & USART_CR1_RXNEIE_RXFNEIE)
+        {
+            MODBUS_USART_IRQHandler();
+            usart.ISR = 0;
+        }
+        TEST_ASSERT_EQUAL(0, rx_msg->len);
+        TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
+    }
+#ifndef TEST_IRQ
+    if (old_timer && (function == (void *)tx_blocked))
+    {
+        TEST_ASSERT_EQUAL_UINT32(1, primask_mock);
+        timer.SR = TIM_SR_UIF;
+    }
+    if (old_timer && (function == (void *)start_timer))
+    {
+        TEST_ASSERT_FALSE(timer.SR & TIM_SR_UIF);
+        timer.SR = TIM_SR_UIF;
+        if (!primask_mock)
+        {
+            MODBUS_TIMER_IRQHandler();
+        }
+        TEST_ASSERT_EQUAL_UINT32(1, primask_mock);
+        TEST_ASSERT_FALSE(timer.CR1 & TIM_CR1_CEN);
+    }
+#endif
     if ((function == (void *)modbus_tx_claim) || (function == (void *)modbus_tx_start))
     {
         TEST_ASSERT_EQUAL_UINT32(1, primask_mock);
@@ -183,5 +242,20 @@ void __attribute__((no_instrument_function)) __cyg_profile_func_exit(void *funct
 {
     (void)function;
     (void)caller;
+#ifndef TEST_IRQ
+    if (old_timer && (function == (void *)start_timer))
+    {
+        TEST_ASSERT_EQUAL_UINT32(1, primask_mock);
+        TEST_ASSERT_FALSE(timer.SR & TIM_SR_UIF);
+        TEST_ASSERT_EQUAL(WAITING_FOR_SILENCE, tx_status);
+    }
+    if (old_timer && (function == (void *)master_modbus_tx_blocked))
+    {
+        old_timer = false;
+        TEST_ASSERT_EQUAL_UINT32(0, primask_mock);
+        MODBUS_TIMER_IRQHandler();
+        TEST_ASSERT_EQUAL(WAITING_FOR_SILENCE, tx_status);
+    }
+#endif
 }
 #endif

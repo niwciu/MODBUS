@@ -61,7 +61,7 @@ bool modbus_tx_recovery(void)
     return false;
 }
 
-bool MODBUS_PORT(modbus_tx_blocked)(void)
+static bool tx_blocked(void)
 {
     if (WAITING_FOR_SILENCE == tx_status)
     {
@@ -74,6 +74,9 @@ bool MODBUS_PORT(modbus_tx_blocked)(void)
     }
     if ((TX_RETRY == tx_status) && modbus_rx_active())
     {
+        // Retire the frame timer before its interrupt can be interpreted as a recovery gap.
+        MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
+        MODBUS_TIMER->SR &= ~TIM_SR_UIF;
         MODBUS_USART->CR1 &= ~(USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE | USART_CR1_RTOIE);
         MODBUS_USART->RQR = USART_RQR_RXFRQ;
         tx_status = WAITING_FOR_SILENCE;
@@ -81,6 +84,15 @@ bool MODBUS_PORT(modbus_tx_blocked)(void)
         return true;
     }
     return false;
+}
+
+bool MODBUS_PORT(modbus_tx_blocked)(void)
+{
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    bool blocked = tx_blocked();
+    __set_PRIMASK(primask);
+    return blocked;
 }
 
 bool MODBUS_PORT(modbus_tx_failed)(void)

@@ -113,6 +113,12 @@ MODBUS_DRIVER_WEAK bool master_subscribe_before_init(void)
     return false;
 }
 
+MODBUS_DRIVER_WEAK bool master_bind_rx_buffer(modbus_req_resp_t *recv_buf)
+{
+    (void)recv_buf;
+    return false;
+}
+
 MODBUS_DRIVER_WEAK bool master_modbus_tx_blocked(void)
 {
     return false;
@@ -463,7 +469,10 @@ static void modbus_master_send_req_from_msg_buf(void)
     MODBUS_MASTER_RTU_CRC_ERROR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBUS_FLAG_SET;
     modbus_master_manager_state_machine = MODBUS_MASTER_TRANSMITTING_REQ;
-    master_RTU_driver->enable_rcev(&msg_buf->resp);
+    if (!master_bind_rx_buffer(&msg_buf->resp))
+    {
+        master_RTU_driver->enable_rcev(&msg_buf->resp);
+    }
     master_RTU_driver->send(msg_buf->req.data, msg_buf->req.len);
     if (master_modbus_tx_deferred())
     {

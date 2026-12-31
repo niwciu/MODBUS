@@ -8,6 +8,21 @@ Porównaj [konfigurację portu](port.md) z `examples/modbus driver templates/STM
 
 Domyślnie sterownik może zerować callbacki w `init`. Biblioteka rejestruje każdy callback jeden raz po inicjalizacji, przed odbiorem i nadawaniem. Jeśli sterownik wymaga callbacków już w `init`, jak port STM32, zwróć `true` z prywatnej funkcji `bool master_subscribe_before_init(void)` lub `bool slave_subscribe_before_init(void)` w module zawierającym interfejs. Wtedy zachowaj callbacki w `init`. Nie ma drugiej rejestracji.
 
+## Odbiór i przeznaczenie timera STM32
+
+| Stan | RX | Timer |
+| --- | --- | --- |
+| Master bezczynny | Bez bufora odpowiedzi | Wyłączony |
+| Przygotowanie żądania | Tylko przypisanie bufora | Wyłączony |
+| Nadawanie | Odrzucanie echa | Wyłączony |
+| Oczekiwanie na odpowiedź | Otwarty od USART TC | Pozostały czas po RTOF |
+| Opróżnianie po błędzie DMA | Ignorowanie echa | Czas opróżnienia TDR i rejestru przesuwnego |
+| Oczekiwanie na ciszę | Obserwacja ruchu | Pełne 3,5T |
+| Gotowość do ponowienia | Ruch unieważnia zgodę na TX | Przywrócona konfiguracja ramki |
+| Nasłuch slave | Otwarty po inicjalizacji lub TX | Pozostały czas po RTOF |
+
+STM32 korzysta z prywatnej funkcji `master_bind_rx_buffer()`. Dotychczasowe sterowniki zachowują `enable_rcev`. Usuń zaległe dane dopiero po zaakceptowaniu TX. Manager musi zachować bajty odebrane po TC. Przy zmianie przeznaczenia timera zapamiętaj PRIMASK, zablokuj przerwania, zatrzymaj timer i skasuj UIF przed zmianą stanu oraz uruchomieniem nowego odliczania. Na końcu przywróć PRIMASK.
+
 ## TX i błędy
 
 Na G474 włącz w RCC zegary DMA1 i DMAMUX1. Po DMA TC zaczekaj na USART TC. Dla SW zwolnij DE przed callbackiem sukcesu. Dla HW linią steruje USART. TEIF ma pierwszeństwo przed TCIF i kończy próbę bez potwierdzenia wysłania. Master stosuje limit powtórzeń błędu ramki, a slave wraca do odbioru bez zdarzenia wysłania odpowiedzi.
