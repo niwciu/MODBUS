@@ -195,6 +195,11 @@ void modbus_tx_complete(void)
     }
 }
 
+static bool rx_frame_active(void)
+{
+    return (NULL != rx_msg) && !waiting_for_tx_complete;
+}
+
 void MODBUS_USART_IRQHandler(void)
 {
     uint32_t modbus_usart_ISR = MODBUS_USART->ISR;
@@ -214,7 +219,7 @@ void MODBUS_USART_IRQHandler(void)
     {
         MODBUS_TIMER->EGR |= TIM_EGR_UG;
         MODBUS_TIMER->CR1 |= TIM_CR1_CEN;
-        if (NULL != t_1_5_char_break_cb)
+        if (rx_frame_active() && (NULL != t_1_5_char_break_cb))
         {
             t_1_5_char_break_cb();
         }
@@ -239,10 +244,13 @@ void MODBUS_USART_IRQHandler(void)
         }
         if (modbus_usart_ISR & USART_ISR_ORE)
         {
-            (void)MODBUS_USART->RDR;
+            if (0 == (modbus_usart_ISR & USART_ISR_RXNE_RXFNE))
+            {
+                (void)MODBUS_USART->RDR;
+            }
             MODBUS_USART->ICR = USART_ICR_ORECF;
         }
-        if (NULL != frame_error_cb)
+        if (rx_frame_active() && (NULL != frame_error_cb))
         {
             frame_error_cb();
         }
@@ -253,7 +261,7 @@ void MODBUS_USART_IRQHandler(void)
     if ((NULL != rx_msg) && (modbus_usart_ISR & USART_ISR_RXNE_RXFNE))
     {
         MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
-        if (waiting_for_tx_complete)
+        if (!rx_frame_active())
         {
             (void)MODBUS_USART->RDR;
         }
@@ -288,7 +296,7 @@ void MODBUS_TIMER_IRQHandler(void)
         {
             return;
         }
-        if (NULL != t_3_5_char_break_cb)
+        if (rx_frame_active() && (NULL != t_3_5_char_break_cb))
         {
             t_3_5_char_break_cb();
         }

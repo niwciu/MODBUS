@@ -462,6 +462,8 @@ void update_modbus_master_timout_timer(void)
  */
 static void modbus_master_send_req_from_msg_buf(void)
 {
+    // Close the previous RX window before clearing its flags.
+    bool buffer_bound = master_bind_rx_buffer(&msg_buf->resp);
     msg_buf->resp.len = 0;
     MODBUS_MASTER_TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
@@ -469,7 +471,7 @@ static void modbus_master_send_req_from_msg_buf(void)
     MODBUS_MASTER_RTU_CRC_ERROR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBUS_FLAG_SET;
     modbus_master_manager_state_machine = MODBUS_MASTER_TRANSMITTING_REQ;
-    if (!master_bind_rx_buffer(&msg_buf->resp))
+    if (!buffer_bound)
     {
         master_RTU_driver->enable_rcev(&msg_buf->resp);
     }

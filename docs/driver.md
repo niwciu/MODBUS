@@ -28,6 +28,8 @@ By default a driver can clear callbacks in `init`. The library subscribes once a
 
 STM32 uses the private `master_bind_rx_buffer()` hook. Existing drivers keep `enable_rcev`. Clear stale data only after accepting TX. The manager must preserve bytes received after TC. When switching timer use, preserve PRIMASK, stop the old timer and clear UIF before changing state and arming the new interval. Restore PRIMASK last.
 
+On the STM32 master, USART TC opens the response window for bytes, frame errors (FE, NE, PE, ORE) and the 1.5T and 3.5T callbacks together. Before TC the driver still observes traffic for DMA recovery. Events from the previous attempt cannot invalidate the next response. The slave listens from initialization and resumes at TC.
+
 ## TX and errors
 
 On G474 enable both DMA1 and DMAMUX1 clocks in RCC. After DMA TC wait for USART TC. Release software DE before the success callback. The USART controls hardware DE. TEIF takes priority over TCIF and aborts the attempt without confirming delivery. The master applies the frame error retry limit. The slave resumes reception without a response sent event.

@@ -149,6 +149,48 @@ void MODBUS_PORT(drain_tx)(bool tc)
 #endif
 
 #ifdef TEST_TX_ENTRY
+void master_set_tx_event(void (*event)(void), bool before_enable);
+static driver_subscr_cb_t frame_end;
+static unsigned int frame_end_events;
+
+static void frame_end_event(void)
+{
+    frame_end_events++;
+    frame_end();
+}
+
+unsigned int master_old_timer_EVENT(void)
+{
+    frame_end_events = 0;
+    frame_end = t_3_5_char_break_cb;
+    t_3_5_char_break_cb = frame_end_event;
+    timer_EVENT();
+    t_3_5_char_break_cb = frame_end;
+    return frame_end_events;
+}
+
+static unsigned int error_index;
+
+void master_receive_error(unsigned int index, modbus_buf_t data)
+{
+    static const uint32_t errors[] = {USART_ISR_FE, USART_ISR_NE, USART_ISR_PE, USART_ISR_ORE};
+    usart.RDR = data;
+    usart.ISR = USART_ISR_RXNE_RXFNE | errors[index];
+    MODBUS_USART_IRQHandler();
+    usart.ISR = 0;
+}
+
+static void stale_error(void)
+{
+    master_receive_error(error_index, 0x55);
+}
+
+void master_set_error_before_tx(unsigned int index)
+{
+    error_index = index;
+    master_set_tx_event(stale_error, false);
+}
+
 static bool stale_byte;
 static bool old_timer;
 

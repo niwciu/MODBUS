@@ -23,6 +23,8 @@ Domyślnie sterownik może zerować callbacki w `init`. Biblioteka rejestruje ka
 
 STM32 korzysta z prywatnej funkcji `master_bind_rx_buffer()`. Dotychczasowe sterowniki zachowują `enable_rcev`. Usuń zaległe dane dopiero po zaakceptowaniu TX. Manager musi zachować bajty odebrane po TC. Przy zmianie przeznaczenia timera zapamiętaj PRIMASK, zablokuj przerwania, zatrzymaj timer i skasuj UIF przed zmianą stanu oraz uruchomieniem nowego odliczania. Na końcu przywróć PRIMASK.
 
+W masterze STM32 przerwanie USART TC otwiera odbiór odpowiedzi jednocześnie dla bajtów, błędów ramki (FE, NE, PE, ORE) i callbacków 1,5T oraz 3,5T. Przed TC sterownik nadal obserwuje ruch podczas odzyskiwania po błędzie DMA. Zdarzenia poprzedniej próby nie mogą unieważnić kolejnej odpowiedzi. Slave nasłuchuje od inicjalizacji i wznawia odbiór przy TC.
+
 ## TX i błędy
 
 Na G474 włącz w RCC zegary DMA1 i DMAMUX1. Po DMA TC zaczekaj na USART TC. Dla SW zwolnij DE przed callbackiem sukcesu. Dla HW linią steruje USART. TEIF ma pierwszeństwo przed TCIF i kończy próbę bez potwierdzenia wysłania. Master stosuje limit powtórzeń błędu ramki, a slave wraca do odbioru bez zdarzenia wysłania odpowiedzi.

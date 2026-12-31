@@ -19,6 +19,9 @@ bool master_tx_active(void);
 bool slave_tx_active(void);
 void master_timer_EVENT(void);
 void master_pending_byte(void);
+unsigned int master_old_timer_EVENT(void);
+void master_set_error_before_tx(unsigned int index);
+void master_receive_error(unsigned int index, modbus_buf_t data);
 void master_pending_timer(void);
 void master_check_frame_timer(void);
 void master_busy_EVENT(void);
@@ -126,6 +129,88 @@ TEST(Modbus_integration_test, GivenBadCRCWhenMasterRetriesThenOnlyValidDataIsPub
     TEST_ASSERT_EQUAL(2, sent_events);
 }
 
+static void receive_damaged_response(unsigned int index)
+{
+    slave_send_frame(resp, 7);
+    check_modbus_request();
+    master_receive_error(index, resp[0]);
+    master_receive_frame(&resp[1], 6);
+    update_modbus_master_manager();
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(0, mock_master_holding_reg[0]);
+}
+
+TEST(Modbus_integration_test, GivenStaleUsartErrorBeforeRetryThenValidResponseIsAccepted)
+{
+    for (unsigned int i = 0; i < 4; i++)
+    {
+        master_set_error_before_tx(i);
+        start_read();
+        send_req();
+        if (i < 2)
+        {
+            receive_resp(7, true);
+        }
+        else
+        {
+            receive_damaged_response(i);
+        }
+        master_set_error_before_tx(i);
+        update_modbus_master_manager();
+        send_req();
+        receive_resp(7, false);
+        TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+        mock_master_holding_reg[0] = 0;
+    }
+}
+
+TEST(Modbus_integration_test, GivenUsartErrorAfterTxCompleteThenResponseIsRejected)
+{
+    for (unsigned int i = 0; i < 4; i++)
+    {
+        modbus_master_error_rep = (modbus_master_error_report_t){0};
+        start_read();
+        send_req();
+        receive_damaged_response(i);
+        master_set_error_before_tx(i);
+        update_modbus_master_manager();
+        send_req();
+        receive_damaged_response(i);
+        TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_FRAME_ERR, modbus_master_error_rep.resp_read_error);
+    }
+}
+
+static unsigned int old_frame_end_events;
+
+static void old_frame_events(void)
+{
+    master_receive_frame(req, 1);
+    old_frame_end_events = master_old_timer_EVENT();
+}
+
+TEST(Modbus_integration_test, GivenOldFrameTimersBeforeRetryThenOnlyNewResponseEndsRequest)
+{
+    start_read();
+    send_req();
+    receive_resp(7, true);
+    old_frame_end_events = 1;
+    master_set_tx_event(old_frame_events, false);
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(0, old_frame_end_events);
+    send_req();
+    update_modbus_master_manager();
+    slave_send_frame(resp, 7);
+    check_modbus_request();
+    master_receive_frame(resp, 7);
+    update_modbus_master_manager();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(0, mock_master_holding_reg[0]);
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
 TEST(Modbus_integration_test, GivenInvalidAddressWhenSlaveRespondsThenMasterReportsException)
 {
     modbus_master_read_holding_reg(0xFFFF, 1, 1);
@@ -171,6 +256,11 @@ TEST(Modbus_integration_test, GivenManagerDelayedAfterTxThenDeadlineStillStartsA
     update_modbus_master_timout_timer();
     update_modbus_master_manager();
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
+    master_set_error_before_tx(0);
+    start_read();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
 }
 
 static void check_deadline(unsigned int ticks, bool poll)
