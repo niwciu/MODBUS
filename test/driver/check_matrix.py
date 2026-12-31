@@ -93,6 +93,35 @@ def check_archive(elf, compiler, pairs, symbols):
     return graph
 
 
+def check_vectors(elf, project, ports, pairs):
+    # A strong symbol alone does not prove that the startup vector points to it.
+    cmsis = project / "Drivers/CMSIS/Device"
+    device = "stm32g474xx.h" if "474" in project.name else "stm32g070xx.h"
+    numbers = dict(re.findall(r"^\s*(\w+_IRQn)\s*=\s*(\d+)", (cmsis / device).read_text(), re.M))
+    table = command("arm-none-eabi-nm", elf)
+    addresses = {name: int(value, 16) | 1 for value, name in re.findall(r"^(\w+) T (\w+)$", table, re.M)}
+    binary = elf.with_suffix(".vectors")
+    command("arm-none-eabi-objcopy", "-O", "binary", "-j", ".isr_vector", elf, binary)
+    data = binary.read_bytes()
+    expected = {}
+    if "MASTER" in ports:
+        expected[15] = "SysTick_Handler"
+    for role, port in ports.items():
+        config = (port / "modbus_driver_config.h").read_text()
+        macros = dict(re.findall(r"^#define MODBUS_(\w+)\s+\(?(\w+)", config, re.M))
+        for kind in ("USART", "TIMER", "DMA"):
+            if kind == "DMA" and not pairs[role].startswith("DMA"):
+                continue
+            slot = 16 + int(numbers[macros[kind + "_IRQN"]])
+            if slot in expected:
+                raise RuntimeError(f"Duplicate vector {slot}")
+            expected[slot] = macros[kind + "_IRQHandler"]
+    for slot, handler in expected.items():
+        actual = int.from_bytes(data[4 * slot:4 * slot + 4], "little")
+        if actual != addresses.get(handler):
+            raise RuntimeError(f"{elf}: vector {slot} contains {actual:#x}, expected {handler}")
+
+
 def check_image(out, ports, pairs, avr):
     elf, = out.glob("*.elf")
     compiler = "avr" if avr else "arm-none-eabi"
@@ -106,6 +135,7 @@ def check_image(out, ports, pairs, avr):
             if f"/{role.lower()}_internall/" in (out / "build.ninja").read_text():
                 raise RuntimeError(f"Inactive {role} built")
     if not avr:
+        check_vectors(elf, EXAMPLES / elf.stem, ports, pairs)
         for role, port in ports.items():
             tx, de = pairs[role].split("_")
             handlers = check_port(port)

@@ -68,6 +68,9 @@ static void check_transmit(const modbus_RTU_driver_struct_t *driver)
 #endif
 #ifdef TEST_DMA
     assert(MODBUS_USART_TX_RESOURCE == mux.CCR);
+#ifdef RCC_AHB1ENR_DMAMUX1EN
+    assert(0 != (clocks.AHB1ENR & RCC_AHB1ENR_DMAMUX1EN));
+#endif
     assert(0 != (usart.CR3 & USART_CR3_DMAT));
     assert(2 == channel.CNDTR);
     assert(0 != (channel.CCR & DMA_CCR_EN));

@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-from check_matrix import check_archive, DEFAULTS, PAIRS, TEMPLATES
+from check_matrix import check_vectors, check_archive, DEFAULTS, PAIRS, TEMPLATES
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
@@ -89,6 +89,9 @@ def build(project, mode):
     missing = check_avr(elf) if project.name.startswith("AT") else check_arm(project, elf)
     if project.parent == EXAMPLES:
         compiler = "avr" if board.startswith("AT") else "arm-none-eabi"
+        if compiler != "avr":
+            ports = {r: project / "Drivers" / ("modbus_" + r.lower()) for r in roles}
+            check_vectors(elf, project, ports, dict(zip(roles, pairs)))
         check_archive(elf, compiler, dict(zip(roles, pairs)), symbols(elf, compiler))
     if missing:
         raise RuntimeError(f"{elf.name} missing strong IRQ handlers: {missing}")
