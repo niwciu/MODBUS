@@ -11,6 +11,10 @@ Run commands from the repository root with CMake 3.20+, Ninja and GCC.
 Require zero Unity failures and check the ignored count. The mock drivers exercise
 RTU state machines on the host. They cannot verify UART wiring or interrupt latency.
 
+## Software integration
+
+After building, run `ctest --test-dir test/modbus/out -L integration -V`. The Unity groups in `test/integration` connect both public APIs to G070 drivers with CMSIS registers in RAM for all 16 combinations of IRQ/DMA and software/hardware DE across both ports. They exercise frame exchange, CRC, exceptions, timeout, DE direction and recovery from DMA errors. A separate test reproduces a legacy driver clearing callbacks. CI also runs these tests in Release and under ASan/UBSan. The simulation invokes interrupts manually. Bus measurements require physical HIL.
+
 ## Firmware
 
 Select one project and use its own build directory. Install the matching cross

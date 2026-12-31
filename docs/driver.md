@@ -11,9 +11,13 @@ Compare the [port configuration](port.md) with `examples/modbus driver templates
   the required timing events. On RS-485 check direction at the last stop bit.
   DMA completion alone can precede the end of transmission.
 
+By default a driver can clear callbacks in `init`. The library subscribes once after initialization, before RX or TX. If your driver needs callbacks during `init`, as the STM32 port does, return `true` from the private hook `bool master_subscribe_before_init(void)` or `bool slave_subscribe_before_init(void)` in the interface module. In this case preserve callbacks in `init`. There is no second subscription.
+
 ## TX and errors
 
 On G474 enable both DMA1 and DMAMUX1 clocks in RCC. After DMA TC wait for USART TC. Release software DE before the success callback. The USART controls hardware DE. TEIF takes priority over TCIF and aborts the attempt without confirming delivery. The master applies the frame error retry limit. The slave resumes reception without a response sent event.
+
+On TEIF the STM32 port stops DMA and allows 23 bit periods for TDR and the shift register to drain. If TC is still clear it cycles UE, including when no byte was sent. After DE release it waits a full 3.5T (1750 µs above 19200 baud). It discards echo and restarts the gap on RXNE or BUSY. Only then does it report failure to the library.
 
 For custom DMA override the weak `master_modbus_tx_failed()` or `slave_modbus_tx_failed()` in an object referenced by initialization. Keep the error latched until the next `send` or `init`. The private `master_baud_rate_is_correct()` and `slave_baud_rate_is_correct()` allow port-specific rate checks. Supplied ports use GCC or Clang weak symbols.
 

@@ -2,6 +2,8 @@
 
 Przed startem sprawdź [migrację](migration.md). Obie funkcje inicjalizacji zwracają `e_modbus_init_t`. Rozpocznij obsługę tylko po `MODBUS_INIT_OK`. [Przykłady użycia](roles.md) pokazują pętlę i przerwanie zegarowe.
 
+Ponowną inicjalizację wykonuj tylko przy pustej kolejce, bez trwającej transmisji, odbioru, oczekiwania na odpowiedź ani odmierzania przerwy po ramce lub błędzie. Na czas zmiany zatrzymaj obsługę roli i jej przerwania. Aplikacja odpowiada za spełnienie tych warunków. Błędne parametry nie zmieniają konfiguracji.
+
 ## Master
 
 Nazwy w tabeli poprzedź `modbus_master_`. Adres dotyczy obiektu, ID identyfikuje urządzenie.

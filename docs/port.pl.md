@@ -15,7 +15,7 @@ Skopiuj wynikowy folder do projektu. Eksport obejmuje wszystkie wspólne źród�
 1. W `modbus_driver_config.h` dopasuj USART, piny TX/RX, funkcje alternatywne, piny DE, bramki RCC, zegary, timer i nazwy wektorów. Sprawdź kanał DMA i numer żądania TX w DMAMUX.
 2. W `driver.cmake` określ `DRIVER_ROLE`, obsługiwane `DRIVER_PAIRS` oraz jeden `DRIVER_DEFAULT`. W `DRIVER_RESOURCES` wpisz unikalne nazwy peryferiów, wektorów i pinów. Zasoby zależne od trybu umieść w `DRIVER_RESOURCES_DMA`, `DRIVER_RESOURCES_HW` i `DRIVER_RESOURCES_SW`. Uzgodnij je z nagłówkiem. Mostek G070RB używa DMA1 Channel2 dla mastera i Channel1 dla slave’a. Kanały 2 i 3 współdzielą IRQ.
 3. `stm32.cmake` określa rdzeń, prywatny nagłówek, jeden plik TX (`modbus_tx_irq.c` lub `modbus_tx_dma.c`) i jeden DE (`modbus_de_sw.c` lub `modbus_de_hw.c`). W `modbus_driver_private.h` nazwy prywatnych funkcji zależą od portu. Dopasuj getter i prefiks `MODBUS_PORT` do roli.
-4. Dla własnej implementacji rejestrowej, LL lub HAL zastąp dołączenie `stm32.cmake` listami `DRIVER_CORE` i `DRIVER_HEADERS` ze ścieżkami opartymi na `${CMAKE_CURRENT_LIST_DIR}`. Zależności podaj w `DRIVER_INCLUDES`, `DRIVER_DEFINES` i `DRIVER_LIBRARIES`. Dla stałego transportu zadeklaruj jedną obsługiwaną parę i pomiń `DRIVER_SPLIT`. Nie trzeba zmieniać centralnego CMake.
+4. Dla własnej implementacji rejestrowej, LL lub HAL zastąp dołączenie `stm32.cmake` listami `DRIVER_CORE` i `DRIVER_HEADERS` ze ścieżkami opartymi na `${CMAKE_CURRENT_LIST_DIR}`. Zależności podaj w `DRIVER_INCLUDES`, `DRIVER_DEFINES` i `DRIVER_LIBRARIES`. Dla stałego transportu zadeklaruj jedną obsługiwaną parę i pomiń `DRIVER_SPLIT`. Nie trzeba zmieniać centralnego CMake. Wymagania HAL dotyczą wyłącznie danego portu. Ponowny eksport samodzielnego katalogu zachowuje lokalne pliki.
 5. Wpisz w `DRIVER_MCU` tę samą rodzinę co w `MODBUS_MCU` projektu. Dla sterownika niezależnego od rodziny możesz pominąć `DRIVER_MCU`.
 6. Jeśli przenosisz ISR do `irq.c`, przenieś do tego samego pliku również funkcję inicjalizacji NVIC. Dodaj plik do `DRIVER_CORE` i wywołaj tę funkcję z `init`. Sam słaby wektor startupu nie wymusza pobrania obiektu z archiwum. Zobacz `check_export()` w `test/driver/check_config.py`.
 
@@ -25,9 +25,11 @@ Dopasuj MMCU i oscylator do płytki. Ustaw DDR, PORT i pin DE. Uzgodnij preskale
 
 Dla zegara 16 MHz przy 9600 baud użyj UBRR 103 w trybie normalnym. Przy 115200 baud port wybiera U2X i UBRR 16 (117647 baud, +2,12%). `modbus_avr_baud.h` odrzuca błąd dzielnika powyżej 2,5%, przekroczenie zakresu UBRR i przepełnienie Timer1. Inicjalizacja zwraca wtedy `MODBUS_INIT_INVALID_ARG_ERR` bez zmiany aktywnych ustawień. Sprawdź też tolerancję zegarów obu urządzeń.
 
+Port AVR ogranicza prędkość do 115200 baud i wymaga co najmniej 1496 cykli CPU na znak 11-bitowy. To budżet projektowy. Potwierdź odbiór ciągły pod obciążeniem na płytce. STM32 sprawdza 16-bitowy BRR, nadpróbkowanie 16, błąd dzielnika do 2,5% oraz zakres timera 1 MHz.
+
 ## Kontrakt sterownika
 <div class="bus"><span>enable_rcev</span><b>→</b><span>RX · timer</span><b>→</b><span>callback</span><b>→</b><span>check_modbus_request()</span></div>
-W `modbus_driver_interface.c` zaimplementuj [tablicę sterownika](driver.md). Zachowaj wskaźnik RX do wyłączenia odbioru. Biblioteka rejestruje callbacki przed wywołaniem `init`. Zachowaj je podczas włączania przerwań.
+W `modbus_driver_interface.c` zaimplementuj [tablicę sterownika](driver.md). Zachowaj wskaźnik RX do wyłączenia odbioru.
 ```c
 @@subscriptions@@
 ```

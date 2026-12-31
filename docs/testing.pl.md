@@ -10,6 +10,10 @@ Polecenia wykonuj z katalogu repozytorium. Przygotuj CMake 3.20+, Ninja i GCC.
 
 Wymagaj zera błędów i sprawdź liczbę pominiętych testów. Atrapy sterowników testują maszyny stanów RTU. Okablowanie i opóźnienia przerwań wymagają pomiaru.
 
+## Integracja programowa
+
+Po kompilacji uruchom `ctest --test-dir test/modbus/out -L integration -V`. Grupy Unity w `test/integration` łączą publiczne API obu ról ze sterownikami G070 i rejestrami CMSIS w RAM dla wszystkich 16 kombinacji IRQ/DMA oraz programowego i sprzętowego DE na obu portach. Sprawdzają wymianę ramek, CRC, wyjątek, timeout, kierunek DE i powrót po błędzie DMA. Osobny test odtwarza starszy sterownik zerujący callbacki. CI uruchamia je również w Release i z ASan/UBSan. Symulacja wywołuje przerwania ręcznie. Pomiary na magistrali należą do HIL.
+
 ## Firmware
 
 Wybierz [projekt](targets.md), osobny katalog wynikowy i kompilator z nagłówkami docelowymi. Dla STM32 użyj arm-none-eabi-gcc i [instrukcji startowej](run.md). Dla AVR przygotuj avr-gcc, avr-libc i Make.

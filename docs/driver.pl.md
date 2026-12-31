@@ -6,9 +6,13 @@ Porównaj [konfigurację portu](port.md) z `examples/modbus driver templates/STM
 - Zaimplementuj `init`, `send`, `enable_rcev`, `disable_rcev`. Ogranicz zapis do pojemności bufora.
 - Zachowaj callbacki błędów ramki, zakończenia TX i upływu czasu. Dla RS-485 sprawdź kierunek przy ostatnim bicie stopu. Koniec DMA może nastąpić wcześniej.
 
+Domyślnie sterownik może zerować callbacki w `init`. Biblioteka rejestruje każdy callback jeden raz po inicjalizacji, przed odbiorem i nadawaniem. Jeśli sterownik wymaga callbacków już w `init`, jak port STM32, zwróć `true` z prywatnej funkcji `bool master_subscribe_before_init(void)` lub `bool slave_subscribe_before_init(void)` w module zawierającym interfejs. Wtedy zachowaj callbacki w `init`. Nie ma drugiej rejestracji.
+
 ## TX i błędy
 
 Na G474 włącz w RCC zegary DMA1 i DMAMUX1. Po DMA TC zaczekaj na USART TC. Dla SW zwolnij DE przed callbackiem sukcesu. Dla HW linią steruje USART. TEIF ma pierwszeństwo przed TCIF i kończy próbę bez potwierdzenia wysłania. Master stosuje limit powtórzeń błędu ramki, a slave wraca do odbioru bez zdarzenia wysłania odpowiedzi.
+
+Po TEIF STM32 zatrzymuje DMA i czeka 23 czasy bitu na opróżnienie TDR i rejestru przesuwnego. Przy braku TC resetuje UE, także po błędzie przed pierwszym bajtem. Po zwolnieniu DE odmierza pełne 3,5T (1750 µs powyżej 19200 baud). Odrzuca echo i zaczyna przerwę od nowa przy RXNE lub BUSY. Dopiero po ciszy udostępnia błąd bibliotece.
 
 Przy własnym DMA nadpisz słabą funkcję `master_modbus_tx_failed()` lub `slave_modbus_tx_failed()` w obiekcie pobieranym przez inicjalizację. Utrzymaj informację o błędzie do następnego `send` lub `init`. Prywatne funkcje `master_baud_rate_is_correct()` i `slave_baud_rate_is_correct()` pozwalają portowi sprawdzić prędkość. Dostarczone porty wymagają obsługi symboli weak przez GCC lub Clang.
 

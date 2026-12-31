@@ -1,8 +1,10 @@
 # API and configuration
 
+Reinitialize only with an empty queue and no TX, RX, pending response, frame gap or error recovery in progress. Pause the role manager and its interrupts during the change. The application must enforce these conditions. Invalid arguments leave the configuration unchanged.
+
 ## Master
 
-Call `modbus_master_init(RTU, baud, parity)` once. Call
+Call `modbus_master_init(RTU, baud, parity)`. Call
 `update_modbus_master_manager()` repeatedly in the main loop and
 `update_modbus_master_timout_timer()` every millisecond. The spelling
 `timout` is part of the current API.

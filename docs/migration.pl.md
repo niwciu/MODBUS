@@ -23,3 +23,5 @@ Odrzucone init zachowuje aktywną konfigurację. Sprawdź długości przed zapis
 Slave AVR korzysta z lokalnego `Core/Inc/modbus_config.h` z 22 cewkami i 20 pozycjami każdej pozostałej tabeli. Raport podaje 1389 B statycznie / 659 B wolnych dla slave oraz 1671 B statycznie / 377 B wolnych dla mastera. Zmierz głębokość stosu z przerwaniami.
 
 W kolejnym etapie wykonaj [testy na stanowisku](testing.md), zmierz odstępy RX, DE i DMA, potwierdź zegary, piny i zachowanie mostka po przerwaniu łączności.
+
+Sterowniki zerujące callbacki w `init` działają bez zmian. Jeśli zakładasz wcześniejszą rejestrację, wybierz ją jawnie dla każdej roli według [kontraktu sterownika](driver.md). Sprawdź [warunki ponownego init](api.md).

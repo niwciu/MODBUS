@@ -35,3 +35,5 @@ Rejected initialization preserves the running configuration. Validate lengths be
 AVR slave overrides `Core/Inc/modbus_config.h` with 22 coils and 20 entries per remaining table. The build report gives 1389 B static / 659 B free for slave and 1671 B static / 377 B free for master. Measure stack depth including interrupts.
 
 For future hardware validation run [the bench checklist](testing.md), measure RX gaps, DE and DMA, confirm clocks and pins and exercise the bridge after disconnects.
+
+Drivers clearing callbacks in `init` work unchanged. If you rely on earlier subscription, opt in per role using the [driver contract](driver.md). Check the [idle reinitialization rules](api.md).
