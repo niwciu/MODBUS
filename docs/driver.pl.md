@@ -14,6 +14,8 @@ Na G474 włącz w RCC zegary DMA1 i DMAMUX1. Po DMA TC zaczekaj na USART TC. Dla
 
 Po TEIF STM32 zatrzymuje DMA i czeka 23 czasy bitu na opróżnienie TDR i rejestru przesuwnego. Przy braku TC resetuje UE, także po błędzie przed pierwszym bajtem. Po zwolnieniu DE odmierza pełne 3,5T (1750 µs powyżej 19200 baud). Odrzuca echo i zaczyna przerwę od nowa przy RXNE lub BUSY. Dopiero po ciszy udostępnia błąd bibliotece.
 
+Jeśli po TEIF master czeka na ciszę, pierwsze wykrycie tego stanu przez managera rozpoczyna odliczanie `MODBUS_MASTER_RESP_TIME_OUT_MS`. Po upływie limitu master zgłasza `MODBUS_MASTER_RESP_TIMEOUT_ERR` dla bieżącego żądania. Pozostałe żądania czekają w kolejce aż do pełnej ciszy. Slave czeka bez limitu na wolną magistralę i nie zgłasza sukcesu TX. Obecny interfejs slave nie ma callbacku błędu transmisji. Obie role ignorują echo podczas przerwy. STM32 oblicza RTOR i pozostały czas z rzeczywistego dzielnika BRR.
+
 Przy własnym DMA nadpisz słabą funkcję `master_modbus_tx_failed()` lub `slave_modbus_tx_failed()` w obiekcie pobieranym przez inicjalizację. Utrzymaj informację o błędzie do następnego `send` lub `init`. Prywatne funkcje `master_baud_rate_is_correct()` i `slave_baud_rate_is_correct()` pozwalają portowi sprawdzić prędkość. Dostarczone porty wymagają obsługi symboli weak przez GCC lub Clang.
 
 Zmieniaj ustawienia tylko przy bezczynnym porcie i pustej kolejce. STM32 wyłącza UE i ustawia ponownie parzystość oraz bity stopu.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+
 #include "modbus_driver_config.h"
 
 static USART_TypeDef usart;
@@ -28,7 +30,18 @@ static RCC_TypeDef clocks;
 #undef RCC
 #undef NVIC_SetPriority
 #undef NVIC_EnableIRQ
-#define MODBUS_USART (&usart)
+static bool USART_disabled;
+
+static USART_TypeDef *get_USART(void)
+{
+    if (0 == (usart.CR1 & USART_CR1_UE))
+    {
+        USART_disabled = true;
+    }
+    return &usart;
+}
+
+#define MODBUS_USART get_USART()
 #define MODBUS_TIMER (&timer)
 #define MODBUS_USART_DE_PORT (&de_port)
 #define MODBUS_USART_HW_DE_PORT (&de_port)

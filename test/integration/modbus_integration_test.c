@@ -16,6 +16,8 @@ static unsigned int sent_events;
 bool master_tx_active(void);
 bool slave_tx_active(void);
 void master_timer_EVENT(void);
+void master_busy_EVENT(void);
+void slave_receive_byte(modbus_buf_t data);
 void slave_timer_EVENT(void);
 void master_receive_frame(const modbus_buf_t *data, unsigned int len);
 void slave_receive_frame(const modbus_buf_t *data, unsigned int len);
@@ -119,7 +121,124 @@ TEST(Modbus_integration_test, GivenInvalidAddressWhenSlaveRespondsThenMasterRepo
     TEST_ASSERT_EQUAL(MODBUS_ILLEGAL_DATA_ADDRESS_ERROR, exception_data.exception_code);
 }
 
+static void check_next_request(void)
+{
+    slave_receive_byte(req[0]);
+    check_modbus_request();
+    slave_receive_frame(req + 1, sizeof(req) - 1);
+    check_modbus_request();
+    slave_timer_EVENT();
+    check_modbus_request();
+    TEST_ASSERT_TRUE(slave_tx_active());
+    slave_send_frame(resp, sizeof(resp));
+    check_modbus_request();
+}
+
+TEST(Modbus_integration_test, GivenNextByteBeforeManagerAfterTxThenSlaveResponds)
+{
+    start_read();
+    send_req();
+    slave_send_frame(resp, sizeof(resp));
+    check_next_request();
+    TEST_ASSERT_EQUAL(2, sent_events);
+}
+
+TEST(Modbus_integration_test, GivenManagerDelayedAfterTxThenDeadlineStillStartsAtTxComplete)
+{
+    start_read();
+    master_send_frame(req, sizeof(req));
+    for (int i = 0; i < MODBUS_MASTER_RESP_TIME_OUT_MS - 1; i++)
+    {
+        update_modbus_master_timout_timer();
+    }
+    update_modbus_master_manager();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(0, modbus_master_error_rep.resp_read_error);
+    update_modbus_master_timout_timer();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
+}
+
+static void check_deadline(unsigned int ticks, bool poll)
+{
+    start_read();
+    send_req();
+    slave_send_frame(resp, sizeof(resp));
+    check_modbus_request();
+    for (unsigned int i = 0; i < ticks - 3; i++)
+    {
+        update_modbus_master_timout_timer();
+    }
+    master_receive_frame(resp, sizeof(resp));
+    update_modbus_master_manager();
+    for (int i = 0; i < 3; i++)
+    {
+        update_modbus_master_timout_timer();
+    }
+    if (poll)
+    {
+        update_modbus_master_manager();
+    }
+    master_timer_EVENT();
+    update_modbus_master_timout_timer();
+    update_modbus_master_manager();
+    if (ticks < MODBUS_MASTER_RESP_TIME_OUT_MS)
+    {
+        TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+    }
+    else
+    {
+        TEST_ASSERT_EQUAL(0, mock_master_holding_reg[0]);
+        TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
+    }
+}
+
+TEST(Modbus_integration_test, GivenFrameBeforeDeadlineWhenManagerRunsLateThenMasterAcceptsData)
+{
+    check_deadline(MODBUS_MASTER_RESP_TIME_OUT_MS - 1, true);
+}
+
+TEST(Modbus_integration_test, GivenFrameAtDeadlineWhenManagerRunsLateThenMasterReportsTimeout)
+{
+    check_deadline(MODBUS_MASTER_RESP_TIME_OUT_MS, false);
+}
+
+TEST(Modbus_integration_test, GivenFrameAtDeadlineWhenManagerRunsFirstThenMasterReportsTimeout)
+{
+    check_deadline(MODBUS_MASTER_RESP_TIME_OUT_MS, true);
+}
+
+TEST(Modbus_integration_test, GivenFrameAfterDeadlineThenMasterReportsTimeout)
+{
+    check_deadline(MODBUS_MASTER_RESP_TIME_OUT_MS + 1, false);
+}
+
 #ifdef MASTER_DMA
+TEST(Modbus_integration_test, GivenBusyBusAfterTransferErrorThenReportTimeoutAndWaitForSilence)
+{
+    start_read();
+    modbus_master_read_holding_reg(0, 1, 1);
+    master_dma_error_EVENT(2);
+    master_drain_tx(true);
+    update_modbus_master_manager();
+    for (int i = 0; i < 2 * MODBUS_MASTER_RESP_TIME_OUT_MS; i++)
+    {
+        if (0 == i % 4)
+        {
+            master_busy_EVENT();
+        }
+        update_modbus_master_timout_timer();
+        update_modbus_master_manager();
+        TEST_ASSERT_FALSE(master_tx_active());
+    }
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
 TEST(Modbus_integration_test, GivenNoByteSentWhenRetriesAreExhaustedThenNextRequestSucceeds)
 {
     start_read();
@@ -162,6 +281,17 @@ TEST(Modbus_integration_test, GivenPartialRequestWhenDMAFailsThenRetryWaitsForSi
 #endif
 
 #ifdef SLAVE_DMA
+TEST(Modbus_integration_test, GivenNextByteBeforeManagerAfterTransferErrorThenSlaveResponds)
+{
+    start_read();
+    send_req();
+    slave_dma_error_EVENT(2);
+    slave_drain_tx(true);
+    slave_timer_EVENT();
+    check_next_request();
+    TEST_ASSERT_EQUAL(1, sent_events);
+}
+
 TEST(Modbus_integration_test, GivenFailedResponseWhenMasterTimesOutThenBothPortsCanCommunicateAgain)
 {
     start_read();

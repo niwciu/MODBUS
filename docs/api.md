@@ -30,6 +30,8 @@ FC0F/FC10 copy the supplied values into the request buffer synchronously before 
 
 Await write confirmation via `modbus_master_coil_write` or `modbus_master_hreg_write`.
 
+With the default setting the deadline is the 1000th 1 ms call to `update_modbus_master_timout_timer()` after TX completion (USART TC). The end of 3.5T must precede that tick. If both interrupts are pending, service order breaks the tie. Processing the last tick first means timeout. Delaying the manager does not extend the deadline. Accuracy depends on tick phase and regularity.
+
 ## Slave
 
 Call `modbus_slave_init(RTU, baud, parity, slave_ID)`. Register persistent

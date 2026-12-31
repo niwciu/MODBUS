@@ -19,6 +19,8 @@ On G474 enable both DMA1 and DMAMUX1 clocks in RCC. After DMA TC wait for USART 
 
 On TEIF the STM32 port stops DMA and allows 23 bit periods for TDR and the shift register to drain. If TC is still clear it cycles UE, including when no byte was sent. After DE release it waits a full 3.5T (1750 µs above 19200 baud). It discards echo and restarts the gap on RXNE or BUSY. Only then does it report failure to the library.
 
+After TEIF the master starts a `MODBUS_MASTER_RESP_TIME_OUT_MS` budget when the manager first observes the wait for silence. Expiry reports `MODBUS_MASTER_RESP_TIMEOUT_ERR` for the current request. Queued requests stay blocked until the full quiet interval elapses. The slave waits indefinitely for a free bus and emits no TX success event. Its current interface has no TX error callback. Both ports discard echo during recovery. STM32 derives RTOR and the remaining interval from the actual BRR divisor.
+
 For custom DMA override the weak `master_modbus_tx_failed()` or `slave_modbus_tx_failed()` in an object referenced by initialization. Keep the error latched until the next `send` or `init`. The private `master_baud_rate_is_correct()` and `slave_baud_rate_is_correct()` allow port-specific rate checks. Supplied ports use GCC or Clang weak symbols.
 
 Reconfigure only an idle port with an empty queue. STM32 clears UE and sets parity and stop bits again.

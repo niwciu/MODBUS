@@ -5,11 +5,19 @@ TEST_GROUP_RUNNER(Modbus_integration_test)
     RUN_TEST_CASE(Modbus_integration_test, GivenInvalidBaudWhenBothPortsAreIdleThenPreviousSettingsStillWork);
     RUN_TEST_CASE(Modbus_integration_test, GivenBadCRCWhenMasterRetriesThenOnlyValidDataIsPublished);
     RUN_TEST_CASE(Modbus_integration_test, GivenInvalidAddressWhenSlaveRespondsThenMasterReportsException);
+    RUN_TEST_CASE(Modbus_integration_test, GivenNextByteBeforeManagerAfterTxThenSlaveResponds);
+    RUN_TEST_CASE(Modbus_integration_test, GivenManagerDelayedAfterTxThenDeadlineStillStartsAtTxComplete);
+    RUN_TEST_CASE(Modbus_integration_test, GivenFrameBeforeDeadlineWhenManagerRunsLateThenMasterAcceptsData);
+    RUN_TEST_CASE(Modbus_integration_test, GivenFrameAtDeadlineWhenManagerRunsLateThenMasterReportsTimeout);
+    RUN_TEST_CASE(Modbus_integration_test, GivenFrameAtDeadlineWhenManagerRunsFirstThenMasterReportsTimeout);
+    RUN_TEST_CASE(Modbus_integration_test, GivenFrameAfterDeadlineThenMasterReportsTimeout);
 #ifdef MASTER_DMA
+    RUN_TEST_CASE(Modbus_integration_test, GivenBusyBusAfterTransferErrorThenReportTimeoutAndWaitForSilence);
     RUN_TEST_CASE(Modbus_integration_test, GivenNoByteSentWhenRetriesAreExhaustedThenNextRequestSucceeds);
     RUN_TEST_CASE(Modbus_integration_test, GivenPartialRequestWhenDMAFailsThenRetryWaitsForSilence);
 #endif
 #ifdef SLAVE_DMA
+    RUN_TEST_CASE(Modbus_integration_test, GivenNextByteBeforeManagerAfterTransferErrorThenSlaveResponds);
     RUN_TEST_CASE(Modbus_integration_test, GivenFailedResponseWhenMasterTimesOutThenBothPortsCanCommunicateAgain);
 #endif
 }

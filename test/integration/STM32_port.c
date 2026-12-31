@@ -20,6 +20,14 @@ void timer_EVENT(void)
     MODBUS_TIMER_IRQHandler();
 }
 
+void MODBUS_PORT(receive_byte)(modbus_buf_t data)
+{
+    usart.RDR = data;
+    usart.ISR = USART_ISR_RXNE_RXFNE;
+    MODBUS_USART_IRQHandler();
+    usart.ISR = 0;
+}
+
 void MODBUS_PORT(receive_frame)(const modbus_buf_t *data, unsigned int len)
 {
     TEST_ASSERT_TRUE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
@@ -76,6 +84,13 @@ void MODBUS_PORT(send_frame)(modbus_buf_t *data, unsigned int len)
 }
 
 #ifndef TEST_IRQ
+void MODBUS_PORT(busy_EVENT)(void)
+{
+    usart.ISR = USART_ISR_BUSY;
+    timer_EVENT();
+    usart.ISR = 0;
+}
+
 void MODBUS_PORT(dma_error_EVENT)(unsigned int sent)
 {
     TEST_ASSERT_TRUE(MODBUS_PORT(tx_active)());
@@ -91,10 +106,14 @@ void MODBUS_PORT(dma_error_EVENT)(unsigned int sent)
 
 void MODBUS_PORT(drain_tx)(bool tc)
 {
+    TEST_ASSERT_EQUAL_UINT32(23000000U / (MODBUS_USART_CLK_FREQ / usart.BRR), timer.ARR);
+    USART_disabled = false;
     usart.ISR = tc ? USART_ISR_TC : 0;
     MODBUS_USART_IRQHandler();
     timer_EVENT();
-    TEST_ASSERT_TRUE(timer.ARR >= 4010);
+    TEST_ASSERT_EQUAL(!tc, USART_disabled);
+    TEST_ASSERT_TRUE(usart.CR1 & USART_CR1_UE);
+    TEST_ASSERT_EQUAL_UINT32(4010, timer.ARR);
     TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
 #ifdef TEST_SW
     TEST_ASSERT_EQUAL_UINT32(MODBUS_USART_DE_RESET_PIN, de_port.BSRR);
