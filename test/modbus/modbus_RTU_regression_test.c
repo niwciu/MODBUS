@@ -81,7 +81,7 @@ static void response_sent(void)
 TEST(Modbus_RTU_regression_test, GivenDefaultPortThenBaudDependsOnlyOnNonzeroRate)
 {
     TEST_ASSERT_FALSE(master_baud_rate_is_correct(0));
-    TEST_ASSERT_FALSE(master_bind_rx_buffer(NULL));
+    TEST_ASSERT_FALSE(master_bind_rx_buffer(NULL, 1));
     TEST_ASSERT_FALSE(master_modbus_tx_blocked());
     TEST_ASSERT_FALSE(master_modbus_tx_deferred());
     TEST_ASSERT_FALSE(slave_baud_rate_is_correct(0));

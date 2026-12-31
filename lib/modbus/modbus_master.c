@@ -113,9 +113,10 @@ MODBUS_DRIVER_WEAK bool master_subscribe_before_init(void)
     return false;
 }
 
-MODBUS_DRIVER_WEAK bool master_bind_rx_buffer(modbus_req_resp_t *recv_buf)
+MODBUS_DRIVER_WEAK bool master_bind_rx_buffer(modbus_req_resp_t *recv_buf, modbus_device_ID_t slave_ID)
 {
     (void)recv_buf;
+    (void)slave_ID;
     return false;
 }
 
@@ -463,7 +464,7 @@ void update_modbus_master_timout_timer(void)
 static void modbus_master_send_req_from_msg_buf(void)
 {
     // Close the previous RX window before clearing its flags.
-    bool buffer_bound = master_bind_rx_buffer(&msg_buf->resp);
+    bool buffer_bound = master_bind_rx_buffer(&msg_buf->resp, msg_buf->req.data[MODBUS_SLAVE_ADR_IDX]);
     msg_buf->resp.len = 0;
     MODBUS_MASTER_TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;

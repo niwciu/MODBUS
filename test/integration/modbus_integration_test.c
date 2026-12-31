@@ -2,6 +2,7 @@
 #include "modbus_master.h"
 #include "modbus_slave.h"
 #include "modbus_RTU.h"
+#include "modbus_crc.h"
 
 TEST_GROUP(Modbus_integration_test);
 
@@ -19,6 +20,7 @@ bool master_tx_active(void);
 bool slave_tx_active(void);
 void master_timer_EVENT(void);
 void master_pending_byte(void);
+void master_late_events(void);
 unsigned int master_old_timer_EVENT(void);
 void master_set_error_before_tx(unsigned int index);
 void master_receive_error(unsigned int index, modbus_buf_t data);
@@ -185,7 +187,6 @@ static unsigned int old_frame_end_events;
 
 static void old_frame_events(void)
 {
-    master_receive_frame(req, 1);
     old_frame_end_events = master_old_timer_EVENT();
 }
 
@@ -261,6 +262,101 @@ TEST(Modbus_integration_test, GivenManagerDelayedAfterTxThenDeadlineStillStartsA
     send_req();
     receive_resp(7, false);
     TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
+static void prepare_response(void)
+{
+    start_read();
+    send_req();
+    slave_send_frame(resp, sizeof(resp));
+    check_modbus_request();
+}
+
+static void receive_other_slave_frame(bool poll, bool damaged)
+{
+    modbus_buf_t other[] = {2, 3, 2, 0, 42, 0, 0};
+    uint16_t crc = calculate_CRC(other, 5);
+    other[5] = (modbus_buf_t)crc;
+    other[6] = (modbus_buf_t)(crc >> 8);
+    if (damaged)
+    {
+        master_receive_error(0, other[0]);
+        master_receive_frame(&other[1], sizeof(other) - 1);
+    }
+    else
+    {
+        master_receive_frame(other, sizeof(other));
+    }
+    if (poll)
+    {
+        update_modbus_master_manager();
+    }
+    master_timer_EVENT();
+}
+
+TEST(Modbus_integration_test, GivenLateUsartErrorAfterFrameEndThenCompletedResponseIsPreserved)
+{
+    for (unsigned int i = 0; i < 4; i++)
+    {
+        prepare_response();
+        master_receive_frame(resp, sizeof(resp));
+        update_modbus_master_manager();
+        master_timer_EVENT();
+        master_receive_error(i, 0x55);
+        update_modbus_master_manager();
+        TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+        mock_master_holding_reg[0] = 0;
+    }
+}
+
+TEST(Modbus_integration_test, GivenLateByteAfterDeadlineThenEarlierFrameEndWins)
+{
+    prepare_response();
+    for (int i = 0; i < MODBUS_MASTER_RESP_TIME_OUT_MS - 4; i++)
+    {
+        update_modbus_master_timout_timer();
+    }
+    master_receive_frame(resp, sizeof(resp));
+    update_modbus_master_manager();
+    update_modbus_master_timout_timer();
+    update_modbus_master_timout_timer();
+    master_timer_EVENT();
+    update_modbus_master_timout_timer();
+    update_modbus_master_timout_timer();
+    master_late_events();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+    TEST_ASSERT_EQUAL(0, modbus_master_error_rep.resp_read_error);
+}
+
+TEST(Modbus_integration_test, GivenOtherSlaveBeforeResponseThenNoManagerPollIsRequired)
+{
+    for (int i = 0; i < 4; i++)
+    {
+        prepare_response();
+        receive_other_slave_frame(i % 2 != 0, i >= 2);
+        master_receive_frame(resp, sizeof(resp));
+        master_timer_EVENT();
+        master_late_events();
+        update_modbus_master_manager();
+        update_modbus_master_manager();
+        TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+        mock_master_holding_reg[0] = 0;
+    }
+}
+
+TEST(Modbus_integration_test, GivenOtherSlaveAtDeadlineThenTimeoutIsNotExtended)
+{
+    prepare_response();
+    for (int i = 1; i < MODBUS_MASTER_RESP_TIME_OUT_MS; i++)
+    {
+        update_modbus_master_timout_timer();
+    }
+    receive_other_slave_frame(false, false);
+    update_modbus_master_timout_timer();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
+    TEST_ASSERT_EQUAL(0, mock_master_holding_reg[0]);
 }
 
 static void check_deadline(unsigned int ticks, bool poll)

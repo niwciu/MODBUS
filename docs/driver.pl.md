@@ -25,6 +25,8 @@ STM32 korzysta z prywatnej funkcji `master_bind_rx_buffer()`. Dotychczasowe ster
 
 W masterze STM32 przerwanie USART TC otwiera odbiór odpowiedzi jednocześnie dla bajtów, błędów ramki (FE, NE, PE, ORE) i callbacków 1,5T oraz 3,5T. Przed TC sterownik nadal obserwuje ruch podczas odzyskiwania po błędzie DMA. Zdarzenia poprzedniej próby nie mogą unieważnić kolejnej odpowiedzi. Slave nasłuchuje od inicjalizacji i wznawia odbiór przy TC.
 
+Po 3,5T master STM32 wyłącza przerwania odbioru dla adresowanej ramki. Dane, długość, stan błędów i wynik sprawdzenia terminu pozostają niezmienne do obsługi przez managera. Późniejszy ruch nie powoduje timeoutu odpowiedzi odebranej na czas. Biblioteka przekazuje oczekiwany adres slave jako drugi argument prywatnej funkcji `master_bind_rx_buffer()`. Przy innym adresie sterownik po 3,5T odrzuca ramkę wraz z jej błędami i nadal nasłuchuje bez wywołania managera i bez ponownego uruchamiania timeoutu. CRC i PDU sprawdza biblioteka.
+
 ## TX i błędy
 
 Na G474 włącz w RCC zegary DMA1 i DMAMUX1. Po DMA TC zaczekaj na USART TC. Dla SW zwolnij DE przed callbackiem sukcesu. Dla HW linią steruje USART. TEIF ma pierwszeństwo przed TCIF i kończy próbę bez potwierdzenia wysłania. Master stosuje limit powtórzeń błędu ramki, a slave wraca do odbioru bez zdarzenia wysłania odpowiedzi.

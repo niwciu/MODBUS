@@ -21,6 +21,9 @@ static volatile driver_timer_status_t FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 
 static volatile bool rx_activity;
 static volatile bool waiting_for_tx_complete;
+static volatile bool receiving_response;
+static volatile bool response_error;
+static volatile modbus_device_ID_t expected_slave_ID;
 static modbus_req_resp_t *volatile rx_msg = NULL;
 
 static void usart_init(baud_t baud, parity_t parity);
@@ -84,6 +87,7 @@ bool MODBUS_PORT(baud_rate_is_correct)(baud_t baud)
 static void usart_init(uint32_t Baud, parity_t parity)
 {
     waiting_for_tx_complete = false;
+    receiving_response = false;
     rx_msg = NULL;
     USART_GPIO_init();
     USART_module_config(Baud, parity);
@@ -127,10 +131,13 @@ static void usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t ms
     __set_PRIMASK(primask);
 }
 
-bool MODBUS_PORT(bind_rx_buffer)(modbus_req_resp_t *recv_buf)
+bool MODBUS_PORT(bind_rx_buffer)(modbus_req_resp_t *recv_buf, modbus_device_ID_t slave_ID)
 {
     // During recovery RX activity still blocks TX, but it is not a response.
     waiting_for_tx_complete = true;
+    receiving_response = true;
+    response_error = false;
+    expected_slave_ID = slave_ID;
     rx_msg = recv_buf;
     return true;
 }
@@ -145,6 +152,7 @@ static void disable_usart_rx_interrupt(void)
 {
     MODBUS_USART->CR1 &= ~(USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE | USART_CR1_RTOIE);
     waiting_for_tx_complete = false;
+    receiving_response = false;
     rx_msg = NULL;
 }
 
@@ -200,6 +208,23 @@ static bool rx_frame_active(void)
     return (NULL != rx_msg) && !waiting_for_tx_complete;
 }
 
+static bool response_address_matches(void)
+{
+    return (0 != rx_msg->len) && (expected_slave_ID == rx_msg->data[0]);
+}
+
+static void report_frame_error(void)
+{
+    if (receiving_response)
+    {
+        response_error = true;
+    }
+    else if (NULL != frame_error_cb)
+    {
+        frame_error_cb();
+    }
+}
+
 void MODBUS_USART_IRQHandler(void)
 {
     uint32_t modbus_usart_ISR = MODBUS_USART->ISR;
@@ -219,7 +244,7 @@ void MODBUS_USART_IRQHandler(void)
     {
         MODBUS_TIMER->EGR |= TIM_EGR_UG;
         MODBUS_TIMER->CR1 |= TIM_CR1_CEN;
-        if (rx_frame_active() && (NULL != t_1_5_char_break_cb))
+        if (rx_frame_active() && (!receiving_response || response_address_matches()) && (NULL != t_1_5_char_break_cb))
         {
             t_1_5_char_break_cb();
         }
@@ -250,9 +275,9 @@ void MODBUS_USART_IRQHandler(void)
             }
             MODBUS_USART->ICR = USART_ICR_ORECF;
         }
-        if (rx_frame_active() && (NULL != frame_error_cb))
+        if (rx_frame_active())
         {
-            frame_error_cb();
+            report_frame_error();
         }
         MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
     }
@@ -265,9 +290,9 @@ void MODBUS_USART_IRQHandler(void)
         {
             (void)MODBUS_USART->RDR;
         }
-        else if ((!modbus_RTU_store_byte(rx_msg, MODBUS_USART->RDR) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG)) && (NULL != frame_error_cb))
+        else if (!modbus_RTU_store_byte(rx_msg, MODBUS_USART->RDR) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG))
         {
-            frame_error_cb();
+            report_frame_error();
         }
     }
 
@@ -287,6 +312,29 @@ void MODBUS_USART_IRQHandler(void)
     }
 }
 
+static void finish_frame(void)
+{
+    if (receiving_response)
+    {
+        if (!response_address_matches())
+        {
+            rx_msg->len = 0;
+            response_error = false;
+            return;
+        }
+        // Freeze the addressed frame until the manager consumes it.
+        disable_usart_rx_interrupt();
+        if (response_error && (NULL != frame_error_cb))
+        {
+            frame_error_cb();
+        }
+    }
+    if (NULL != t_3_5_char_break_cb)
+    {
+        t_3_5_char_break_cb();
+    }
+}
+
 void MODBUS_TIMER_IRQHandler(void)
 {
     if (MODBUS_TIMER->SR & TIM_SR_UIF)
@@ -296,9 +344,9 @@ void MODBUS_TIMER_IRQHandler(void)
         {
             return;
         }
-        if (rx_frame_active() && (NULL != t_3_5_char_break_cb))
+        if (rx_frame_active())
         {
-            t_3_5_char_break_cb();
+            finish_frame();
         }
         FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
     }

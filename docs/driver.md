@@ -30,6 +30,8 @@ STM32 uses the private `master_bind_rx_buffer()` hook. Existing drivers keep `en
 
 On the STM32 master, USART TC opens the response window for bytes, frame errors (FE, NE, PE, ORE) and the 1.5T and 3.5T callbacks together. Before TC the driver still observes traffic for DMA recovery. Events from the previous attempt cannot invalidate the next response. The slave listens from initialization and resumes at TC.
 
+At 3.5T the STM32 master stops RX interrupts for the addressed frame. Its data, length, error status and deadline result remain unchanged until the manager processes it. Later traffic cannot turn an on-time response into a timeout. The library supplies the expected slave ID as the second argument to the private `master_bind_rx_buffer()` hook. For another ID, the driver discards the frame and its errors at 3.5T and keeps listening without a manager call or a new timeout. CRC and PDU validation remain in the library.
+
 ## TX and errors
 
 On G474 enable both DMA1 and DMAMUX1 clocks in RCC. After DMA TC wait for USART TC. Release software DE before the success callback. The USART controls hardware DE. TEIF takes priority over TCIF and aborts the attempt without confirming delivery. The master applies the frame error retry limit. The slave resumes reception without a response sent event.

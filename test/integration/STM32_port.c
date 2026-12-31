@@ -159,12 +159,24 @@ static void frame_end_event(void)
     frame_end();
 }
 
+void master_late_events(void)
+{
+    usart.RDR = 0x55;
+    usart.ISR = USART_ISR_RXNE_RXFNE;
+    MODBUS_USART_IRQHandler();
+    usart.ISR = USART_ISR_RTOF;
+    MODBUS_USART_IRQHandler();
+    usart.ISR = 0;
+    timer.SR = TIM_SR_UIF;
+    MODBUS_TIMER_IRQHandler();
+}
+
 unsigned int master_old_timer_EVENT(void)
 {
     frame_end_events = 0;
     frame_end = t_3_5_char_break_cb;
     t_3_5_char_break_cb = frame_end_event;
-    timer_EVENT();
+    master_late_events();
     t_3_5_char_break_cb = frame_end;
     return frame_end_events;
 }
