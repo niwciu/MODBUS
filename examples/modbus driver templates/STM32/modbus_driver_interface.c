@@ -88,27 +88,39 @@ static void usart_init(uint32_t Baud, parity_t parity)
     modbus_tx_init(Baud);
     FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
     TIMER_init(Baud);
+    MODBUS_USART->RQR = USART_RQR_RXFRQ;
+    MODBUS_USART->ICR = USART_ICR_RTOCF | USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
     USART_set_and_enable_interrupts();
 }
 
 static void usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t msg_len)
 {
+    if ((NULL == tx_msg) || (0 == msg_len))
+    {
+        return;
+    }
+
+    // Keep RX interrupts out of the final bus check and receiver shutdown.
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    uint32_t tx_config = MODBUS_USART->CR1 & ~(USART_CR1_RE | USART_CR1_RTOIE | USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE);
+    if (!modbus_tx_claim())
+    {
+        __set_PRIMASK(primask);
+        return;
+    }
+    MODBUS_USART->CR1 = tx_config;
     FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
     MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
     MODBUS_TIMER->SR &= ~TIM_SR_UIF;
     MODBUS_USART->ICR = USART_ICR_RTOCF;
-    if ((NULL != tx_msg) && (0 < msg_len))
-    {
-        MODBUS_USART->CR1 &= ~(USART_CR1_RE | USART_CR1_RTOIE | USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE);
-        modbus_DE_set();
-        modbus_tx_start(tx_msg, msg_len);
-    }
+    modbus_DE_set();
+    modbus_tx_start(tx_msg, msg_len);
+    __set_PRIMASK(primask);
 }
 
 static void enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf)
 {
-    MODBUS_USART->RQR = USART_RQR_RXFRQ;
-    MODBUS_USART->ICR = USART_ICR_RTOCF | USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
     rx_msg = recv_buf;
     MODBUS_USART->CR1 |= USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE | USART_CR1_RTOIE;
 }
@@ -141,11 +153,12 @@ static void msg_frame_error_callback_subscribe(driver_subscr_cb_t callback)
 
 bool modbus_rx_active(void)
 {
-    return (MODBUS_USART->ISR & (USART_ISR_BUSY | USART_ISR_RXNE_RXFNE)) || rx_activity;
+    return rx_activity || (MODBUS_USART->ISR & (USART_ISR_BUSY | USART_ISR_RXNE_RXFNE));
 }
 
 void modbus_restore_rx(void)
 {
+    MODBUS_USART->ICR = USART_ICR_RTOCF | USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
     rx_activity = false;
     MODBUS_USART->CR1 |= USART_CR1_RE;
     if (NULL != rx_msg)
@@ -156,6 +169,7 @@ void modbus_restore_rx(void)
 
 void modbus_tx_complete(void)
 {
+    MODBUS_USART->RQR = USART_RQR_RXFRQ;
     modbus_restore_rx();
     if (NULL != msg_tx_complete_cb)
     {

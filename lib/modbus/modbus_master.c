@@ -68,6 +68,7 @@ PRIVATE volatile modbus_status_flag_t MODBUS_MASTER_RTU_CRC_ERROR_FLAG = MODBUS_
 
 static void modbus_master_send_req_from_msg_buf(void);
 static void handle_modbus_master_state(void);
+static void modbus_master_wait_for_bus(void);
 static void modbus_master_repeat_request(bool blocked);
 static bool init_arguments_are_valid(modbus_mode_t mode, baud_t baud_rate, parity_t parity);
 static bool modbus_master_resp_is_correct(const modbus_msg_t *msg);
@@ -113,6 +114,11 @@ MODBUS_DRIVER_WEAK bool master_subscribe_before_init(void)
 }
 
 MODBUS_DRIVER_WEAK bool master_modbus_tx_blocked(void)
+{
+    return false;
+}
+
+MODBUS_DRIVER_WEAK bool master_modbus_tx_deferred(void)
 {
     return false;
 }
@@ -459,6 +465,16 @@ static void modbus_master_send_req_from_msg_buf(void)
     modbus_master_manager_state_machine = MODBUS_MASTER_TRANSMITTING_REQ;
     master_RTU_driver->enable_rcev(&msg_buf->resp);
     master_RTU_driver->send(msg_buf->req.data, msg_buf->req.len);
+    if (master_modbus_tx_deferred())
+    {
+        MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBUS_FLAG_CLEARED;
+        modbus_master_manager_state_machine = MODBUS_MASTER_REPEAT_REQUEST;
+        modbus_master_wait_for_bus();
+    }
+    else
+    {
+        waiting_for_bus = false;
+    }
 }
 
 static bool init_arguments_are_valid(modbus_mode_t mode, baud_t baud_rate, parity_t parity)
@@ -752,10 +768,17 @@ static void modbus_master_repeat_request(bool blocked)
     }
     else if (!blocked)
     {
-        modbus_master_disable_resp_timeout_timer();
         modbus_master_send_req_from_msg_buf();
     }
-    else if (!waiting_for_bus || (0 == modbus_master_resp_timeout_timer))
+    else
+    {
+        modbus_master_wait_for_bus();
+    }
+}
+
+static void modbus_master_wait_for_bus(void)
+{
+    if (!waiting_for_bus || ((0 == modbus_master_resp_timeout_timer) && !resp_timeout_expired))
     {
         waiting_for_bus = true;
         modbus_master_enable_resp_timeout_timer();
@@ -791,8 +814,7 @@ static void modbus_master_transmitting_state_handling(void)
     }
     else if (!waiting_for_bus && master_modbus_tx_blocked())
     {
-        waiting_for_bus = true;
-        modbus_master_enable_resp_timeout_timer();
+        modbus_master_wait_for_bus();
     }
 }
 

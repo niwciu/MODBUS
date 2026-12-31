@@ -11,9 +11,11 @@ typedef enum
     WAITING_FOR_TX_IDLE,
     WAITING_FOR_SILENCE,
     TX_FAILED,
+    TX_RETRY,
 } dma_tx_status_t;
 
 static volatile dma_tx_status_t tx_status;
+static bool tx_deferred;
 static uint32_t frame_timer;
 static uint32_t gap_timer;
 
@@ -61,25 +63,46 @@ bool modbus_tx_recovery(void)
 
 bool MODBUS_PORT(modbus_tx_blocked)(void)
 {
-    // The bus may have become active again after the timer interrupt.
-    if ((TX_FAILED == tx_status) && modbus_rx_active())
+    if (WAITING_FOR_SILENCE == tx_status)
+    {
+        return true;
+    }
+    // Only the master polls the bus before retrying. The slave must accept the next request.
+    if (TX_FAILED == tx_status)
+    {
+        tx_status = TX_RETRY;
+    }
+    if ((TX_RETRY == tx_status) && modbus_rx_active())
     {
         MODBUS_USART->CR1 &= ~(USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE | USART_CR1_RTOIE);
         MODBUS_USART->RQR = USART_RQR_RXFRQ;
         tx_status = WAITING_FOR_SILENCE;
         start_timer(gap_timer);
+        return true;
     }
-    return WAITING_FOR_SILENCE == tx_status;
+    return false;
 }
 
 bool MODBUS_PORT(modbus_tx_failed)(void)
 {
-    return TX_FAILED == tx_status;
+    return (TX_FAILED == tx_status) || (TX_RETRY == tx_status);
+}
+
+bool modbus_tx_claim(void)
+{
+    tx_deferred = (TX_RETRY == tx_status) && MODBUS_PORT(modbus_tx_blocked)();
+    return !tx_deferred;
+}
+
+bool MODBUS_PORT(modbus_tx_deferred)(void)
+{
+    return tx_deferred;
 }
 
 void modbus_tx_init(baud_t baud)
 {
     tx_status = TX_READY;
+    tx_deferred = false;
     uint32_t actual_baud = MODBUS_USART_CLK_FREQ / MODBUS_USART->BRR;
     uint32_t slower_baud = (baud < actual_baud) ? baud : actual_baud;
     gap_timer = (baud <= 19200U) ? 38500000U / slower_baud + 1U : 1750U;

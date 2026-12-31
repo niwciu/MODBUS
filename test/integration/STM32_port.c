@@ -53,6 +53,7 @@ static void check_DE(void)
 
 void MODBUS_PORT(send_frame)(modbus_buf_t *data, unsigned int len)
 {
+    TEST_ASSERT_EQUAL_UINT32(0, primask_mock);
     TEST_ASSERT_TRUE(MODBUS_PORT(tx_active)());
 #ifdef TEST_IRQ
     for (unsigned int i = 0; i < len; i++)
@@ -86,6 +87,7 @@ void MODBUS_PORT(send_frame)(modbus_buf_t *data, unsigned int len)
 #ifndef TEST_IRQ
 void MODBUS_PORT(check_gap)(void)
 {
+    TEST_ASSERT_EQUAL_UINT32(0, primask_mock);
     TEST_ASSERT_EQUAL_UINT32(4010, timer.ARR);
     TEST_ASSERT_TRUE(timer.CR1 & TIM_CR1_CEN);
     TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
@@ -143,5 +145,43 @@ void MODBUS_PORT(drain_tx)(bool tc)
     timer_EVENT();
     TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
     usart.ISR = 0;
+}
+#endif
+
+#ifdef TEST_TX_ENTRY
+static void (*tx_event)(void);
+static void *event_entry;
+
+void master_set_tx_event(void (*event)(void), bool before_enable)
+{
+    tx_event = event;
+    event_entry = before_enable ? (void *)enable_usart_rx_interrupt : (void *)usart_send;
+}
+
+void master_set_claim_event(void (*event)(void))
+{
+    tx_event = event;
+    event_entry = (void *)modbus_tx_claim;
+}
+
+void __attribute__((no_instrument_function)) __cyg_profile_func_enter(void *function, void *caller)
+{
+    (void)caller;
+    if ((function == (void *)modbus_tx_claim) || (function == (void *)modbus_tx_start))
+    {
+        TEST_ASSERT_EQUAL_UINT32(1, primask_mock);
+    }
+    if ((NULL != tx_event) && (function == event_entry))
+    {
+        void (*event)(void) = tx_event;
+        tx_event = NULL;
+        event();
+    }
+}
+
+void __attribute__((no_instrument_function)) __cyg_profile_func_exit(void *function, void *caller)
+{
+    (void)function;
+    (void)caller;
 }
 #endif

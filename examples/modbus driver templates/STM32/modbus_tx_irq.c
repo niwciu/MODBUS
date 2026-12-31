@@ -12,6 +12,11 @@ typedef struct
 
 static volatile tx_buf_t tx_buf;
 
+bool modbus_tx_claim(void)
+{
+    return true;
+}
+
 bool modbus_tx_recovery(void)
 {
     return false;

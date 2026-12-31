@@ -31,6 +31,10 @@ static RCC_TypeDef clocks;
 #undef NVIC_SetPriority
 #undef NVIC_EnableIRQ
 static bool USART_disabled;
+static uint32_t primask_mock;
+#define __get_PRIMASK() primask_mock
+#define __disable_irq() (primask_mock = 1U)
+#define __set_PRIMASK(mask) (primask_mock = (mask))
 
 static USART_TypeDef *get_USART(void)
 {

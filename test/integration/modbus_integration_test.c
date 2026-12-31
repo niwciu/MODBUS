@@ -22,6 +22,8 @@ void master_busy_EVENT(void);
 void master_receive_byte(modbus_buf_t data);
 void master_check_gap(void);
 void master_set_rxne(void);
+void master_set_claim_event(void (*event)(void));
+void master_set_tx_event(void (*event)(void), bool before_enable);
 void master_set_busy(bool busy);
 void slave_receive_byte(modbus_buf_t data);
 void slave_timer_EVENT(void);
@@ -307,6 +309,108 @@ TEST(Modbus_integration_test, GivenDeadlineBeforeGapWhenManagerRunsLateThenMaste
     master_timer_EVENT();
     update_modbus_master_manager();
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
+    TEST_ASSERT_FALSE(master_tx_active());
+}
+
+static void receive_byte(void)
+{
+    master_receive_byte(0x55);
+}
+
+static void receive_fragment(void)
+{
+    master_receive_frame(req, 2);
+}
+
+static void set_busy(void)
+{
+    master_set_busy(true);
+}
+
+static void check_deferred_retry(void (*event)(void), bool before_enable)
+{
+    master_set_tx_event(event, before_enable);
+    update_modbus_master_manager();
+    TEST_ASSERT_FALSE(master_tx_active());
+    master_check_gap();
+    master_set_busy(false);
+    update_modbus_master_manager();
+    TEST_ASSERT_FALSE(master_tx_active());
+    master_timer_EVENT();
+}
+
+TEST(Modbus_integration_test, GivenActivityAtSendThenRetryWaitsForSilenceAndAcceptsOnlyTheResponse)
+{
+    wait_for_retry();
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    update_modbus_master_timout_timer();
+    check_deferred_retry(receive_byte, false);
+    check_deferred_retry(receive_fragment, false);
+    check_deferred_retry(master_set_rxne, true);
+    check_deferred_retry(master_set_rxne, false);
+    check_deferred_retry(set_busy, false);
+    update_modbus_master_manager();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+    mock_master_holding_reg[0] = 0;
+    start_read();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
+TEST(Modbus_integration_test, GivenBusyAtSendThenDeferredRetryTimesOutAndNextRequestSucceeds)
+{
+    wait_for_retry();
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    modbus_master_read_holding_reg(0, 1, 1);
+    master_set_claim_event(set_busy);
+    update_modbus_master_manager();
+    TEST_ASSERT_FALSE(master_tx_active());
+    master_check_gap();
+    for (int i = 0; i < MODBUS_MASTER_RESP_TIME_OUT_MS; i++)
+    {
+        update_modbus_master_timout_timer();
+        update_modbus_master_manager();
+        TEST_ASSERT_FALSE(master_tx_active());
+    }
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
+    master_set_busy(false);
+    master_timer_EVENT();
+    TEST_ASSERT_FALSE(master_tx_active());
+    update_modbus_master_manager();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
+TEST(Modbus_integration_test, GivenSecondDeferralBeforeDeadlineThenOriginalTimeoutIsPreserved)
+{
+    wait_for_retry();
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    master_set_tx_event(receive_byte, false);
+    update_modbus_master_manager();
+    master_check_gap();
+    for (int i = 1; i < MODBUS_MASTER_RESP_TIME_OUT_MS; i++)
+    {
+        update_modbus_master_timout_timer();
+    }
+    master_timer_EVENT();
+    master_set_claim_event(master_set_rxne);
+    update_modbus_master_manager();
+    master_check_gap();
+    TEST_ASSERT_FALSE(master_tx_active());
+    TEST_ASSERT_EQUAL(0, modbus_master_error_rep.resp_read_error);
+    update_modbus_master_timout_timer();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
+    master_set_busy(false);
+    master_timer_EVENT();
+    update_modbus_master_manager();
     TEST_ASSERT_FALSE(master_tx_active());
 }
 

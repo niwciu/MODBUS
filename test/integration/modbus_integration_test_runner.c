@@ -14,6 +14,9 @@ TEST_GROUP_RUNNER(Modbus_integration_test)
     RUN_TEST_CASE(Modbus_integration_test, GivenRecursiveManagerWhenCallbackQueuesReadThenEachResponseIsHandledOnce);
     RUN_TEST_CASE(Modbus_integration_test, GivenRecursiveSlaveManagerThenEachRequestIsHandledOnce);
 #ifdef MASTER_DMA
+    RUN_TEST_CASE(Modbus_integration_test, GivenSecondDeferralBeforeDeadlineThenOriginalTimeoutIsPreserved);
+    RUN_TEST_CASE(Modbus_integration_test, GivenActivityAtSendThenRetryWaitsForSilenceAndAcceptsOnlyTheResponse);
+    RUN_TEST_CASE(Modbus_integration_test, GivenBusyAtSendThenDeferredRetryTimesOutAndNextRequestSucceeds);
     RUN_TEST_CASE(Modbus_integration_test, GivenReceivedByteBeforeRetryThenWaitForFullSilence);
     RUN_TEST_CASE(Modbus_integration_test, GivenReceiverTimeoutBeforeRetryThenWaitForFullSilence);
     RUN_TEST_CASE(Modbus_integration_test, GivenGapBeforeDeadlineWhenManagerRunsLateThenMasterRetries);
