@@ -12,11 +12,14 @@ static modbus_reg_t hreg;
 static modbus_buf_t req[8];
 static modbus_buf_t resp[7];
 static unsigned int sent_events;
+static unsigned int read_events;
+extern void (*mock_hreg_callback)(void);
 
 bool master_tx_active(void);
 bool slave_tx_active(void);
 void master_timer_EVENT(void);
 void master_busy_EVENT(void);
+void master_set_busy(bool busy);
 void slave_receive_byte(modbus_buf_t data);
 void slave_timer_EVENT(void);
 void master_receive_frame(const modbus_buf_t *data, unsigned int len);
@@ -41,6 +44,7 @@ TEST_SETUP(Modbus_integration_test)
     register_app_data_to_modbus_slave_hreg_table(0, &hreg);
     register_slave_resp_send_event_cb(response_sent);
     sent_events = 0;
+    read_events = 0;
     mock_master_holding_reg[0] = 0;
     exception_data = (modbus_read_data_t){0};
     modbus_master_error_rep = (modbus_master_error_report_t){0};
@@ -50,6 +54,7 @@ TEST_TEAR_DOWN(Modbus_integration_test)
 {
     register_app_data_to_modbus_slave_hreg_table(0, NULL);
     register_slave_resp_send_event_cb(NULL);
+    mock_hreg_callback = NULL;
 }
 
 static void send_req(void)
@@ -213,7 +218,92 @@ TEST(Modbus_integration_test, GivenFrameAfterDeadlineThenMasterReportsTimeout)
     check_deadline(MODBUS_MASTER_RESP_TIME_OUT_MS + 1, false);
 }
 
+static void read_callback(void)
+{
+    read_events++;
+    if (1 == read_events)
+    {
+        modbus_master_read_holding_reg(0, 1, 1);
+        update_modbus_master_manager();
+    }
+}
+
+TEST(Modbus_integration_test, GivenRecursiveManagerWhenCallbackQueuesReadThenEachResponseIsHandledOnce)
+{
+    mock_hreg_callback = read_callback;
+    start_read();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(1, read_events);
+    mock_master_holding_reg[0] = 0;
+    update_modbus_master_manager();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(2, read_events);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
 #ifdef MASTER_DMA
+static void wait_for_retry(void)
+{
+    start_read();
+    master_dma_error_EVENT(2);
+    master_drain_tx(true);
+    update_modbus_master_manager();
+    for (int i = 1; i < MODBUS_MASTER_RESP_TIME_OUT_MS; i++)
+    {
+        if (0 == i % 5)
+        {
+            master_busy_EVENT();
+        }
+        update_modbus_master_timout_timer();
+    }
+}
+
+TEST(Modbus_integration_test, GivenGapBeforeDeadlineWhenManagerRunsLateThenMasterRetries)
+{
+    wait_for_retry();
+    master_timer_EVENT();
+    update_modbus_master_timout_timer();
+    update_modbus_master_manager();
+    update_modbus_master_manager();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
+TEST(Modbus_integration_test, GivenDeadlineBeforeGapWhenManagerRunsLateThenMasterReportsTimeout)
+{
+    wait_for_retry();
+    update_modbus_master_timout_timer();
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
+    TEST_ASSERT_FALSE(master_tx_active());
+}
+
+TEST(Modbus_integration_test, GivenBusyAgainBeforeRetryThenWaitForAnotherGapWithoutLosingRequest)
+{
+    wait_for_retry();
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    update_modbus_master_timout_timer();
+    for (int i = 0; i < 3; i++)
+    {
+        master_set_busy(true);
+        update_modbus_master_manager();
+        TEST_ASSERT_FALSE(master_tx_active());
+        master_set_busy(false);
+        update_modbus_master_manager();
+        TEST_ASSERT_FALSE(master_tx_active());
+        master_timer_EVENT();
+    }
+    update_modbus_master_manager();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
 TEST(Modbus_integration_test, GivenBusyBusAfterTransferErrorThenReportTimeoutAndWaitForSilence)
 {
     start_read();

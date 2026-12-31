@@ -11,7 +11,11 @@ TEST_GROUP_RUNNER(Modbus_integration_test)
     RUN_TEST_CASE(Modbus_integration_test, GivenFrameAtDeadlineWhenManagerRunsLateThenMasterReportsTimeout);
     RUN_TEST_CASE(Modbus_integration_test, GivenFrameAtDeadlineWhenManagerRunsFirstThenMasterReportsTimeout);
     RUN_TEST_CASE(Modbus_integration_test, GivenFrameAfterDeadlineThenMasterReportsTimeout);
+    RUN_TEST_CASE(Modbus_integration_test, GivenRecursiveManagerWhenCallbackQueuesReadThenEachResponseIsHandledOnce);
 #ifdef MASTER_DMA
+    RUN_TEST_CASE(Modbus_integration_test, GivenGapBeforeDeadlineWhenManagerRunsLateThenMasterRetries);
+    RUN_TEST_CASE(Modbus_integration_test, GivenDeadlineBeforeGapWhenManagerRunsLateThenMasterReportsTimeout);
+    RUN_TEST_CASE(Modbus_integration_test, GivenBusyAgainBeforeRetryThenWaitForAnotherGapWithoutLosingRequest);
     RUN_TEST_CASE(Modbus_integration_test, GivenBusyBusAfterTransferErrorThenReportTimeoutAndWaitForSilence);
     RUN_TEST_CASE(Modbus_integration_test, GivenNoByteSentWhenRetriesAreExhaustedThenNextRequestSucceeds);
     RUN_TEST_CASE(Modbus_integration_test, GivenPartialRequestWhenDMAFailsThenRetryWaitsForSilence);

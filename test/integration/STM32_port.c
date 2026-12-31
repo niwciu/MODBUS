@@ -84,6 +84,11 @@ void MODBUS_PORT(send_frame)(modbus_buf_t *data, unsigned int len)
 }
 
 #ifndef TEST_IRQ
+void MODBUS_PORT(set_busy)(bool busy)
+{
+    usart.ISR = busy ? USART_ISR_BUSY : 0;
+}
+
 void MODBUS_PORT(busy_EVENT)(void)
 {
     usart.ISR = USART_ISR_BUSY;

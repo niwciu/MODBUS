@@ -57,7 +57,7 @@ PRIVATE modbus_msg_t modbus_msg[MODBUS_MASTER_MAX_MSG_QUEUE_ITEMS];
 PRIVATE modbus_msg_t *msg_buf = NULL;
 PRIVATE volatile modbus_timer_t modbus_master_resp_timeout_timer = 0;
 static volatile bool resp_timeout_expired;
-static bool waiting_for_bus;
+static volatile bool waiting_for_bus;
 PRIVATE uint8_t modbus_master_msg_repeat_counter = 0;
 
 PRIVATE volatile modbus_status_flag_t MODBUS_MASTER_TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_UNKNOWN;
@@ -67,6 +67,8 @@ PRIVATE volatile modbus_status_flag_t MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBU
 PRIVATE volatile modbus_status_flag_t MODBUS_MASTER_RTU_CRC_ERROR_FLAG = MODBUS_FLAG_UNKNOWN;
 
 static void modbus_master_send_req_from_msg_buf(void);
+static void handle_modbus_master_state(void);
+static void modbus_master_repeat_request(bool blocked);
 static bool init_arguments_are_valid(modbus_mode_t mode, baud_t baud_rate, parity_t parity);
 static bool modbus_master_resp_is_correct(const modbus_msg_t *msg);
 static modbus_master_error_report_t get_master_error_report(modbus_master_resp_read_error_t error);
@@ -376,17 +378,29 @@ e_modbus_init_t modbus_master_init(modbus_mode_t mode, baud_t baud_rate, parity_
  */
 void update_modbus_master_manager(void)
 {
+    static bool manager_active;
+    if (manager_active)
+    {
+        return;
+    }
     if ((MODBUS_MASTER_IDLE == modbus_master_manager_state_machine) && master_modbus_tx_blocked())
     {
         return;
     }
+    manager_active = true;
+    handle_modbus_master_state();
+    manager_active = false;
+}
+
+static void handle_modbus_master_state(void)
+{
     switch (modbus_master_manager_state_machine)
     {
     case MODBUS_MASTER_IDLE:
         modbus_master_idle_state_handling();
         break;
     case MODBUS_MASTER_REPEAT_REQUEST:
-        modbus_master_send_req_from_msg_buf();
+        modbus_master_repeat_request(master_modbus_tx_blocked());
         break;
     case MODBUS_MASTER_TRANSMITTING_REQ:
         modbus_master_transmitting_state_handling();
@@ -419,7 +433,8 @@ void update_modbus_master_timout_timer(void)
         modbus_master_resp_timeout_timer--;
         if (0 == modbus_master_resp_timeout_timer)
         {
-            resp_timeout_expired = true;
+            // A completed recovery gap wins even if the manager has not run yet.
+            resp_timeout_expired = !waiting_for_bus || !master_modbus_tx_failed();
         }
     }
 }
@@ -728,6 +743,25 @@ static void modbus_master_idle_state_handling(void)
         modbus_master_send_req_from_msg_buf();
     }
 }
+
+static void modbus_master_repeat_request(bool blocked)
+{
+    if (waiting_for_bus && resp_timeout_expired)
+    {
+        modbus_master_resp_timeout_handle();
+    }
+    else if (!blocked)
+    {
+        modbus_master_disable_resp_timeout_timer();
+        modbus_master_send_req_from_msg_buf();
+    }
+    else if (!waiting_for_bus || (0 == modbus_master_resp_timeout_timer))
+    {
+        waiting_for_bus = true;
+        modbus_master_enable_resp_timeout_timer();
+    }
+}
+
 /**
  * @brief Handles the state during Modbus message transmission.
  *

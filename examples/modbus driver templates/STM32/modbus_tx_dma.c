@@ -61,6 +61,14 @@ bool modbus_tx_recovery(void)
 
 bool MODBUS_PORT(modbus_tx_blocked)(void)
 {
+    // The bus may have become active again after the timer interrupt.
+    if ((TX_FAILED == tx_status) && (MODBUS_USART->ISR & (USART_ISR_BUSY | USART_ISR_RXNE_RXFNE)))
+    {
+        MODBUS_USART->CR1 &= ~(USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE | USART_CR1_RTOIE);
+        MODBUS_USART->RQR = USART_RQR_RXFRQ;
+        tx_status = WAITING_FOR_SILENCE;
+        start_timer(gap_timer);
+    }
     return WAITING_FOR_SILENCE == tx_status;
 }
 

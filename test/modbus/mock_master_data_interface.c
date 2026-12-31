@@ -56,10 +56,16 @@ void modbus_master_coil_exception(const modbus_read_data_t *resp_data)
     exception_data = *resp_data;
 }
 
+void (*mock_hreg_callback)(void);
+
 void modbus_master_hreg_read(modbus_device_ID_t slave_adr, modbus_adr_t data_adr, modbus_reg_t hreg_val)
 {
     (void)(slave_adr);
     mock_master_holding_reg[data_adr] = hreg_val;
+    if (NULL != mock_hreg_callback)
+    {
+        mock_hreg_callback();
+    }
 }
 void modbus_master_hreg_write(modbus_device_ID_t slave_adr, modbus_adr_t data_adr, modbus_data_qty_t hreg_qty)
 {
