@@ -94,6 +94,8 @@ static void slave_usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_siz
 {
     if ((tx_msg != NULL) && (msg_len > 0))
     {
+        // Disabling RX also flushes the receive buffer before the first echo.
+        UCSR0B &= ~((1 << RXEN0) | (1 << RXCIE0));
         MODBUS_SLAVE_USART_DE_PORT |= (1 << MODBUS_SLAVE_USART_DE_PIN);
         tx_buf.cur_byte_ptr = tx_msg;
         tx_buf.last_byte_ptr = tx_msg + (msg_len - 1);
@@ -184,6 +186,11 @@ ISR(USART_TX_vect)
 {
     UCSR0B &= ~(1 << TXCIE0);
     MODBUS_SLAVE_USART_DE_PORT &= ~(1 << MODBUS_SLAVE_USART_DE_PIN);
+    UCSR0B |= (1 << RXEN0);
+    if (NULL != rx_msg)
+    {
+        UCSR0B |= (1 << RXCIE0);
+    }
     if (slave_msg_tx_complete_cb != NULL)
         slave_msg_tx_complete_cb();
 }
