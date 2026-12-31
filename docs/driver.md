@@ -11,6 +11,14 @@ Compare the [port configuration](port.md) with `examples/modbus driver templates
   the required timing events. On RS-485 check direction at the last stop bit.
   DMA completion alone can precede the end of transmission.
 
+## TX and errors
+
+On G474 enable both DMA1 and DMAMUX1 clocks in RCC. After DMA TC wait for USART TC. Release software DE before the success callback. The USART controls hardware DE. TEIF takes priority over TCIF and aborts the attempt without confirming delivery. The master applies the frame error retry limit. The slave resumes reception without a response sent event.
+
+For custom DMA override the weak `master_modbus_tx_failed()` or `slave_modbus_tx_failed()` in an object referenced by initialization. Keep the error latched until the next `send` or `init`. The private `master_baud_rate_is_correct()` and `slave_baud_rate_is_correct()` allow port-specific rate checks. Supplied ports use GCC or Clang weak symbols.
+
+Reconfigure only an idle port with an empty queue. STM32 clears UE and sets parity and stop bits again.
+
 ## Check the time base
 
 Use the serial line guide in `doc/Modbus_over_serial_line_V1_02.pdf`.

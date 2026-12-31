@@ -40,7 +40,7 @@ jobs:
       - name: Formatting and static analysis
         run: |
           cmake --build test/modbus/out --target format_check cppcheck ccmr ccm 2>&1 | tee reports/analysis.log
-          find examples/*MODBUS*/Drivers/modbus_* "examples/modbus driver templates" -type f \( -name '*.h' -o -name '*.c' \) -print0 | xargs -0 /tmp/tools/bin/clang-format --dry-run --Werror
+          find examples/*MODBUS*/Drivers/modbus_* test/hw_test/*/Drivers/modbus_* "examples/modbus driver templates" test/driver/registers test/driver/avr_baud_test.c test/driver/STM32_RTU_test.c -type f \( -name '*.h' -o -name '*.c' \) -print0 | xargs -0 /tmp/tools/bin/clang-format --dry-run --Werror
           cppcheck --enable=warning,performance,portability --error-exitcode=1 --std=c11 -Ilib/modbus -Iexamples/STM32G070RB_MODBUS_MASTER/Drivers/modbus_master "examples/modbus driver templates/STM32" 2>&1 | tee -a reports/analysis.log
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: ${{ !cancelled() }}

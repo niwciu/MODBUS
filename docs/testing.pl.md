@@ -48,6 +48,8 @@ Sprawdź [wyzwalacze i artefakty](release.md). Poniższe dodatkowe kontrole wyma
 --8<-- "snippets/verify.inc"
 ```
 
+Oba projekty `test/hw_test/` linkują `modbus_lib.a`. Zachowują USART1 (PB6/PB7), sprzętowe DE (PB3), TX IRQ, TIM7 i 115200 8N2. Test porównuje adresy ISR w sekcji ELF `.isr_vector` z numerami IRQ w CMSIS. CTest obejmuje także inicjalizację obu ról AVR na symulowanych rejestrach.
+
 `check_firmware.py` buduje osiem przykładów i dwa projekty stanowiskowe z ustawieniami domyślnymi. Użyj czystych katalogów Debug i Release. `check_config.py` sprawdza błędne opcje, konflikty i osobny projekt. `check_matrix.py` buduje po 124 konfiguracje na tryb, w tym 16 par na każdy mostek. Wynik `largest_frame` pochodzi z raportów GCC dla pojedynczej funkcji. Do oceny szczytu stosu uwzględnij łańcuch wywołań i przerwania.
 
 Bieżące API powstaje w `reports/doxygen/html/index.html`. Wersjonowane HTML i CHM są archiwalne. Symulacje przerwań i kompilacje wymagają weryfikacji sprzętowej.

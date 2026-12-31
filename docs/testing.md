@@ -67,6 +67,8 @@ See [workflow triggers and artifacts](release.md). Run these additional local ch
 --8<-- "snippets/verify.inc"
 ```
 
+Both `test/hw_test/` projects link `modbus_lib.a`. They use USART1 (PB6/PB7), hardware DE (PB3), IRQ TX, TIM7 and 115200 8N2. The test compares ISR addresses in the ELF `.isr_vector` section against CMSIS IRQ numbers. CTest also runs both AVR initializers with simulated registers.
+
 `check_firmware.py` builds eight examples and two bench projects with defaults. Use clean Debug and Release directories. `check_config.py` checks invalid options, collisions and a separate project. `check_matrix.py` builds 124 configurations per build type, including 16 pairs per bridge. `largest_frame` is a single function’s GCC stack report. Account for call depth and interrupts when measuring peak stack.
 
 The current API is generated in `reports/doxygen/html/index.html`. Tracked HTML and CHM are historical snapshots. Simulated interrupts and hardware builds still require physical verification.

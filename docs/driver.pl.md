@@ -6,6 +6,14 @@ Porównaj [konfigurację portu](port.md) z `examples/modbus driver templates/STM
 - Zaimplementuj `init`, `send`, `enable_rcev`, `disable_rcev`. Ogranicz zapis do pojemności bufora.
 - Zachowaj callbacki błędów ramki, zakończenia TX i upływu czasu. Dla RS-485 sprawdź kierunek przy ostatnim bicie stopu. Koniec DMA może nastąpić wcześniej.
 
+## TX i błędy
+
+Na G474 włącz w RCC zegary DMA1 i DMAMUX1. Po DMA TC zaczekaj na USART TC. Dla SW zwolnij DE przed callbackiem sukcesu. Dla HW linią steruje USART. TEIF ma pierwszeństwo przed TCIF i kończy próbę bez potwierdzenia wysłania. Master stosuje limit powtórzeń błędu ramki, a slave wraca do odbioru bez zdarzenia wysłania odpowiedzi.
+
+Przy własnym DMA nadpisz słabą funkcję `master_modbus_tx_failed()` lub `slave_modbus_tx_failed()` w obiekcie pobieranym przez inicjalizację. Utrzymaj informację o błędzie do następnego `send` lub `init`. Prywatne funkcje `master_baud_rate_is_correct()` i `slave_baud_rate_is_correct()` pozwalają portowi sprawdzić prędkość. Dostarczone porty wymagają obsługi symboli weak przez GCC lub Clang.
+
+Zmieniaj ustawienia tylko przy bezczynnym porcie i pustej kolejce. STM32 wyłącza UE i ustawia ponownie parzystość oraz bity stopu.
+
 ## Podstawa czasu
 
 Według `doc/Modbus_over_serial_line_V1_02.pdf` przy 9600 baud i 11 bitach znak trwa 11/9600 s. Sprawdź przerwę 1,5 znaku (około 1,72 ms) i rozdzielenie ramek 3,5 znaku (około 4,01 ms). Powyżej 19200 baud przyjmij odniesienia 750 i 1750 µs. Uwzględnij czas wykrycia bezczynności UART przed startem timera. Na STM32 po RTO odmierz pozostałą część 3,5T. Sprawdź zaokrąglenia na przewodzie.
