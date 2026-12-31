@@ -59,6 +59,11 @@ bool modbus_tx_recovery(void)
     return false;
 }
 
+bool MODBUS_PORT(modbus_tx_blocked)(void)
+{
+    return WAITING_FOR_SILENCE == tx_status;
+}
+
 bool MODBUS_PORT(modbus_tx_failed)(void)
 {
     return TX_FAILED == tx_status;

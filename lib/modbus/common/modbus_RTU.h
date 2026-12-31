@@ -32,6 +32,7 @@ extern "C"
     bool master_baud_rate_is_correct(baud_t baud);
     bool slave_baud_rate_is_correct(baud_t baud);
     bool master_subscribe_before_init(void);
+    bool master_modbus_tx_blocked(void);
     bool master_modbus_tx_failed(void);
     bool slave_subscribe_before_init(void);
     bool slave_modbus_tx_failed(void);

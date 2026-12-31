@@ -159,6 +159,18 @@ int main(void)
     assert(0 == (usart.CR1 & (USART_CR1_PS | USART_CR1_PCE | USART_CR1_M0)));
     assert(0 != (usart.CR1 & USART_CR1_UE));
     check_transmit(driver);
+    const baud_t rates[] = {1200, 9600, 19200, 19201, 57600, 115200, 921600, MODBUS_USART_CLK_FREQ / 16U};
+    for (unsigned int i = 0; i < sizeof(rates) / sizeof(rates[0]); i++)
+    {
+        baud_t baud = rates[i];
+        assert(MODBUS_PORT(baud_rate_is_correct)(baud));
+        USART_module_config(baud, NONE);
+        uint64_t bit_ticks = usart.BRR;
+        uint64_t rto = bit_ticks * usart.RTOR;
+        uint64_t gap = rto + (get_ARR_value(baud) + 1U) * (MODBUS_USART_CLK_FREQ / 1000000U);
+        assert(rto >= (baud <= 19200U ? 17U * bit_ticks : 750ULL * MODBUS_USART_CLK_FREQ / 1000000U));
+        assert(2U * gap >= (baud <= 19200U ? 77U * bit_ticks : 3500ULL * MODBUS_USART_CLK_FREQ / 1000000U));
+    }
     assert(17 == get_RTOR_value(1200));
     assert(17916 == get_ARR_value(1200));
     assert(2239 == get_ARR_value(9600));

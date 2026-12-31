@@ -46,7 +46,7 @@ PRIVATE modbus_event_cb_t resp_msg_send_event_cb = NULL;
 
 static void handle_modbus_slave_idle_state(void);
 static void handle_modbus_slave_msg_recived_state(void);
-static void handle_modbus_slave_transmitting_resp_state(void);
+static void handle_modbus_slave_transmitting_resp_state(bool failed);
 static void handle_modbus_slave_default_state(void);
 static bool validate_init_arguments(modbus_mode_t mode, baud_t baud_rate, parity_t parity, modbus_device_ID_t slave_ID);
 static e_modbus_init_t handle_modbus_slave_init(modbus_mode_t mode, baud_t baud_rate, parity_t parity, modbus_device_ID_t slave_ID);
@@ -213,7 +213,7 @@ void check_modbus_request(void)
         handle_modbus_slave_msg_recived_state();
         break;
     case MODBUS_SLAVE_TRANSMITTING_RESP:
-        handle_modbus_slave_transmitting_resp_state();
+        handle_modbus_slave_transmitting_resp_state(slave_modbus_tx_failed());
         break;
     default:
         handle_modbus_slave_default_state();
@@ -264,6 +264,8 @@ static void handle_modbus_slave_msg_recived_state(void)
         notify_req_msg_received_event();
         parse_master_request_and_prepare_resp(slave_msg_ptr);
         modbus_RTU_send(slave_msg_ptr->resp.data, &slave_msg_ptr->resp.len, modbus_slave_ID);
+        // The next RX interrupt may precede the next manager call.
+        slave_msg_ptr->req.len = 0;
         RESP_TRANSMITION_FLAG = MODBUS_FLAG_SET;
         slave_manager_state_machine = MODBUS_SLAVE_TRANSMITTING_RESP;
         TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
@@ -281,18 +283,17 @@ static void handle_modbus_slave_msg_recived_state(void)
  * This function handles the Modbus slave state machine when it is in the transmitting response state.
  * It checks for the completion of response transmission before transitioning back to the idle state.
  */
-static void handle_modbus_slave_transmitting_resp_state(void)
+static void handle_modbus_slave_transmitting_resp_state(bool failed)
 {
-    if (slave_modbus_tx_failed())
+    if (failed || (MODBUS_FLAG_CLEARED == RESP_TRANSMITION_FLAG))
     {
-        handle_modbus_slave_default_state();
-    }
-    else if (MODBUS_FLAG_CLEARED == RESP_TRANSMITION_FLAG)
-    {
+        RESP_TRANSMITION_FLAG = MODBUS_FLAG_CLEARED;
         slave_manager_state_machine = MODBUS_SLAVE_IDLE;
         slave_msg_ptr->resp.len = 0;
-        slave_msg_ptr->req.len = 0;
-        notify_resp_msg_send_event();
+        if (!failed)
+        {
+            notify_resp_msg_send_event();
+        }
     }
 }
 

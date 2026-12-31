@@ -300,7 +300,8 @@ static uint32_t get_RTOR_value(baud_t baud)
         return N_USART_SEND_BITS_DELAY;
     }
     // Round 750 us up to a whole number of bit periods.
-    return (baud * 3U + 3999U) / 4000U;
+    uint32_t divisor = get_USART_divisor(baud);
+    return (MODBUS_USART_CLK_FREQ * 3ULL + 4000U * divisor - 1U) / (4000U * divisor);
 }
 
 static void USART_set_and_enable_interrupts(void)
@@ -327,7 +328,9 @@ static uint32_t get_ARR_value(baud_t baud)
     // RTO already counted 17 bits of the 38.5 bit gap. The timer counts from zero.
     if (baud <= 19200U)
     {
-        return (21500000U - 1U) / baud;
+        uint32_t actual_baud = MODBUS_USART_CLK_FREQ / get_USART_divisor(baud);
+        return (21500000U - 1U) / ((baud < actual_baud) ? baud : actual_baud);
     }
-    return 1750U - (1000000ULL * get_RTOR_value(baud)) / baud - 1U;
+    uint32_t timeout_us = (1000000ULL * get_RTOR_value(baud) * get_USART_divisor(baud)) / MODBUS_USART_CLK_FREQ;
+    return 1750U - timeout_us - 1U;
 }
