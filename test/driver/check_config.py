@@ -119,12 +119,19 @@ add_library({role}_hal STATIC "${{CMAKE_CURRENT_LIST_DIR}}/hal/board.c")
 target_include_directories({role}_hal PUBLIC "${{CMAKE_CURRENT_LIST_DIR}}/hal")
 target_compile_definitions({role}_hal PUBLIC {role}_HAL)
 target_compile_options({role}_hal PUBLIC -D{role}_OPT)
-set(DRIVER_LIBRARIES {role}_hal)
+add_library({role}_debug INTERFACE)
+add_library({role}_release INTERFACE)
+target_compile_definitions({role}_debug INTERFACE {role}_DEBUG)
+target_compile_definitions({role}_release INTERFACE {role}_RELEASE)
+set(DRIVER_LIBRARIES general {role}_hal debug {role}_debug optimized {role}_release)
 """)
     core = port / "modbus_driver_interface.c"
     guard = f"""#include <board.h>
 #if defined({other}_HAL) || defined({other}_OPT) || !defined({role}_HAL) || !defined({role}_OPT)
 #error Private HAL options leaked or missing
+#endif
+#if defined({other}_DEBUG) || defined({other}_RELEASE) || defined({role}_DEBUG) == defined({role}_RELEASE)
+#error Wrong configuration dependency
 #endif
 """
     core.write_text(guard + core.read_text().replace("    USART_GPIO_init();", f"    {role}_clock();\n    USART_GPIO_init();"))
@@ -163,6 +170,15 @@ def external(tmp):
         else:
             (project / "main.c").write_text(source + "; }\n")
         cmake_file.write_text(cmake)
+        if role == "BRIDGE":
+            for mode in ("Debug", "Release"):
+                build = tmp / mode.lower()
+                command("cmake", "-S", project, "-B", build, "-G", "Ninja", toolchain, f"-DCMAKE_BUILD_TYPE={mode}")
+                command("cmake", "--build", build)
+                commands = command("ninja", "-C", build, "-t", "commands")
+                for name in ("master", "slave"):
+                    if f"-D{name}_{mode.upper()}" not in commands:
+                        raise RuntimeError(f"Wrong HAL for {mode}")
         out = tmp / ("external-" + role)
         status = command("cmake", "-S", project, "-B", out, "-G", "Ninja", toolchain)
         command("cmake", "--build", out)
