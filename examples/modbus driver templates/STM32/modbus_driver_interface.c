@@ -58,9 +58,9 @@ static void usart_init(uint32_t Baud, parity_t parity)
     USART_GPIO_init();
     modbus_tx_init();
     USART_module_config(Baud, parity);
-    USART_set_and_enable_interrupts();
-    TIMER_init(Baud);
     FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
+    TIMER_init(Baud);
+    USART_set_and_enable_interrupts();
 }
 
 static void usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t msg_len)
@@ -174,10 +174,10 @@ void MODBUS_USART_IRQHandler(void)
     {
         if (MODBUS_USART->CR1 & USART_CR1_TCIE)
         {
-            modbus_tx_complete();
             MODBUS_USART->CR1 &= ~USART_CR1_TCIE;
             MODBUS_USART->ICR = USART_ICR_TCCF;
             modbus_DE_reset();
+            modbus_tx_complete();
         }
     }
     if ((modbus_usart_ISR & USART_ISR_TXE_TXFNF) && (MODBUS_USART->CR1 & USART_CR1_TXEIE_TXFNFIE))
@@ -216,6 +216,9 @@ static void USART_GPIO_init(void)
 static void USART_module_config(uint32_t Baud, parity_t parity)
 {
     RCC->MODBUS_USART_CLK |= MODBUS_USART_CLK_EN;
+    MODBUS_USART->CR1 &= ~USART_CR1_UE;
+    MODBUS_USART->CR1 &= ~(USART_CR1_TCIE | USART_CR1_TXEIE_TXFNFIE | USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE);
+    MODBUS_USART->CR2 &= ~USART_CR2_STOP;
     MODBUS_USART->CR1 |= (USART_CR1_RE | USART_CR1_TE | USART_CR1_RTOIE);
     if (NONE == parity)
     {
@@ -259,6 +262,8 @@ static void USART_set_and_enable_interrupts(void)
 static void TIMER_init(baud_t baud)
 {
     MODBUS_TIMER_APBENR |= MODBUS_TIMER_CLK_EN;
+    MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
+    MODBUS_TIMER->SR &= ~TIM_SR_UIF;
     MODBUS_TIMER->CR1 |= TIM_CR1_OPM | TIM_CR1_URS;
     MODBUS_TIMER->DIER = TIM_DIER_UIE;
     MODBUS_TIMER->PSC = MODBUS_TIMER_CLK_FREQ / 1000000 - 1;

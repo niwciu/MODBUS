@@ -62,6 +62,17 @@ static void modbus_frame_error_callback(void);
 static void notify_req_msg_received_event(void);
 static void notify_resp_msg_send_event(void);
 
+// A port can override these checks without changing the public driver table.
+MODBUS_DRIVER_WEAK bool slave_baud_rate_is_correct(baud_t baud)
+{
+    return baud_rate_is_correct(baud);
+}
+
+MODBUS_DRIVER_WEAK bool slave_modbus_tx_failed(void)
+{
+    return false;
+}
+
 /**
  * @brief Registers application data to Modbus slave coils table.
  *
@@ -266,7 +277,11 @@ static void handle_modbus_slave_msg_recived_state(void)
  */
 static void handle_modbus_slave_transmitting_resp_state(void)
 {
-    if (MODBUS_FLAG_CLEARED == RESP_TRANSMITION_FLAG)
+    if (slave_modbus_tx_failed())
+    {
+        handle_modbus_slave_default_state();
+    }
+    else if (MODBUS_FLAG_CLEARED == RESP_TRANSMITION_FLAG)
     {
         slave_manager_state_machine = MODBUS_SLAVE_IDLE;
         slave_msg_ptr->resp.len = 0;
@@ -298,7 +313,7 @@ static void handle_modbus_slave_default_state(void)
 static bool validate_init_arguments(modbus_mode_t mode, baud_t baud_rate, parity_t parity, modbus_device_ID_t slave_ID)
 {
     return (mode_is_correct(mode) &&
-            baud_rate_is_correct(baud_rate) &&
+            slave_baud_rate_is_correct(baud_rate) &&
             parity_is_correct(parity) &&
             slave_ID_is_correct(slave_ID));
 }
@@ -319,11 +334,11 @@ static e_modbus_init_t handle_modbus_slave_init(modbus_mode_t mode, baud_t baud_
     slave_RTU_driver = driver;
     init_modbus_data_buffers_and_queues(mode);
     init_modbus_slave_internall_data(slave_ID);
-    slave_RTU_driver->init(baud_rate, parity);
     slave_RTU_driver->subscribe_msg_tx_done_cb(modbus_resp_send_callback);
     slave_RTU_driver->subscribe_t_1_5_char_expired_cb(modbus_T_1_5_char_expired_callback);
     slave_RTU_driver->subscribe_t_3_5_char_expired_cb(modbus_T_3_5_char_expired_callback);
     slave_RTU_driver->subscribe_modbus_frame_error_cb(modbus_frame_error_callback);
+    slave_RTU_driver->init(baud_rate, parity);
     slave_RTU_driver->enable_rcev(&slave_msg_ptr->req);
     return MODBUS_INIT_OK;
 }

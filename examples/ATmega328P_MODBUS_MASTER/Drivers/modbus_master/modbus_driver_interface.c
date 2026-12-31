@@ -23,6 +23,7 @@
 #include <avr/interrupt.h>
 #include "modbus_driver_interface.h"
 #include "modbus_driver_config.h"
+#include "modbus_avr_baud.h"
 #include <stddef.h>
 
 typedef struct
@@ -211,11 +212,28 @@ static void USART_GPIO_init(void)
     MODBUS_MASTER_USART_DE_PORT &= ~(1 << MODBUS_MASTER_USART_DE_PIN);
 }
 
+static bool get_USART_config(baud_t baud, avr_baud_config_t *config)
+{
+    return get_avr_baud_config(MODBUS_MASTER_USART_CLK_FREQ, MODBUS_MASTER_TIMER_CLK_FREQ / MODBUS_MASTER_TIMER_PRESCALER, baud, config);
+}
+
+bool master_baud_rate_is_correct(baud_t baud)
+{
+    avr_baud_config_t config;
+    return get_USART_config(baud, &config);
+}
+
 static void USART_module_config(baud_t baud, parity_t parity)
 {
-    uint16_t ubrr = (uint16_t)(MODBUS_MASTER_USART_CLK_FREQ / (16UL * baud) - 1);
-    UBRR0H = (uint8_t)(ubrr >> 8);
-    UBRR0L = (uint8_t)ubrr;
+    avr_baud_config_t config;
+    if (!get_USART_config(baud, &config))
+    {
+        return;
+    }
+    UCSR0B = 0;
+    UCSR0A = config.double_speed ? (1 << U2X0) : 0;
+    UBRR0H = (uint8_t)(config.ubrr >> 8);
+    UBRR0L = (uint8_t)config.ubrr;
 
     uint8_t ucsrc = (1 << UCSZ01) | (1 << UCSZ00);
     if (NONE == parity)

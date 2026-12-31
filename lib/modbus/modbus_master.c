@@ -97,6 +97,17 @@ static void modbus_master_frame_error_state_handling(void);
 
 static void modbus_master_msg_process_end(void);
 
+// A port can override these checks without changing the public driver table.
+MODBUS_DRIVER_WEAK bool master_baud_rate_is_correct(baud_t baud)
+{
+    return baud_rate_is_correct(baud);
+}
+
+MODBUS_DRIVER_WEAK bool master_modbus_tx_failed(void)
+{
+    return false;
+}
+
 /**
  * @brief Function pointer type for handling Modbus master function codes.
  *
@@ -418,7 +429,7 @@ static void modbus_master_send_req_from_msg_buf(void)
 static bool init_arguments_are_valid(modbus_mode_t mode, baud_t baud_rate, parity_t parity)
 {
     return ((mode_is_correct(mode)) &&
-            (baud_rate_is_correct(baud_rate)) &&
+            (master_baud_rate_is_correct(baud_rate)) &&
             (parity_is_correct(parity)));
 }
 
@@ -468,11 +479,11 @@ static void push_all_available_msg_buffer_to_free_queue(void)
 
 static void init_master_RTU_driver(baud_t baud_rate, parity_t parity)
 {
-    master_RTU_driver->init(baud_rate, parity);
     master_RTU_driver->subscribe_msg_tx_done_cb(modbus_master_req_sended_callback);
     master_RTU_driver->subscribe_t_1_5_char_expired_cb(modbus_master_T_1_5_char_expired_callback);
     master_RTU_driver->subscribe_t_3_5_char_expired_cb(modbus_master_T_3_5_char_expired_callback);
     master_RTU_driver->subscribe_modbus_frame_error_cb(modbus_master_frame_error_callback);
+    master_RTU_driver->init(baud_rate, parity);
 }
 
 static void init_master_internall_data(void)
@@ -696,7 +707,12 @@ static void modbus_master_idle_state_handling(void)
  */
 static void modbus_master_transmitting_state_handling(void)
 {
-    if (MODBUS_FLAG_CLEARED == MODBUS_MASTER_REQ_TRANSMITION_FLAG)
+    if (master_modbus_tx_failed())
+    {
+        MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBUS_FLAG_CLEARED;
+        modbus_master_frame_error_state_handling();
+    }
+    else if (MODBUS_FLAG_CLEARED == MODBUS_MASTER_REQ_TRANSMITION_FLAG)
     {
         modbus_master_enable_resp_timeout_timer();
         modbus_master_manager_state_machine = MODBUS_MASTER_RESP_WAITING;

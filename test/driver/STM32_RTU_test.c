@@ -43,6 +43,10 @@ static unsigned int completed;
 
 static void tx_done(void)
 {
+#ifdef TEST_SW
+    assert(MODBUS_USART_DE_RESET_PIN == de_port.BSRR);
+#endif
+    assert(0 == (usart.CR1 & USART_CR1_TCIE));
     completed++;
 }
 
@@ -103,16 +107,28 @@ static void check_transmit(const modbus_RTU_driver_struct_t *driver)
     assert(0 == de_port.BSRR);
 #endif
 #ifdef TEST_DMA
+    const uint32_t errors[] = {MODBUS_DMA_ISR_TEIF, MODBUS_DMA_ISR_TEIF | MODBUS_DMA_ISR_TCIF};
+    for (unsigned int i = 0; i < 2; i++)
+    {
+        driver->send(bytes, 2);
+        assert(!MODBUS_PORT(modbus_tx_failed)());
+        dma.ISR = errors[i];
+        MODBUS_DMA_IRQHandler();
+        MODBUS_USART_IRQHandler();
+        assert(MODBUS_PORT(modbus_tx_failed)());
+        assert(1 == completed);
+        assert(0 == (channel.CCR & DMA_CCR_EN));
+        assert(0 == (usart.CR1 & USART_CR1_TCIE));
+#ifdef TEST_SW
+        assert(MODBUS_USART_DE_RESET_PIN == de_port.BSRR);
+#endif
+    }
     driver->send(bytes, 2);
-    dma.ISR = MODBUS_DMA_ISR_TEIF | MODBUS_DMA_ISR_TCIF;
+    dma.ISR = MODBUS_DMA_ISR_TCIF;
     MODBUS_DMA_IRQHandler();
     MODBUS_USART_IRQHandler();
+    assert(!MODBUS_PORT(modbus_tx_failed)());
     assert(2 == completed);
-    assert(0 == (channel.CCR & DMA_CCR_EN));
-    assert(0 == (usart.CR1 & USART_CR1_TCIE));
-#ifdef TEST_SW
-    assert(MODBUS_USART_DE_RESET_PIN == de_port.BSRR);
-#endif
 #endif
 }
 
@@ -135,6 +151,18 @@ int main(void)
     modbus_buf_t data[256] = {0};
     modbus_req_resp_t msg = {.data = data, .len = 0};
 
+    USART_module_config(115200, NONE);
+    assert(USART_CR2_STOP_1 == (usart.CR2 & USART_CR2_STOP));
+    USART_module_config(9600, EVEN);
+    assert(0 == (usart.CR2 & USART_CR2_STOP));
+    assert(0 != (usart.CR1 & USART_CR1_PCE));
+    assert(0 == (usart.CR1 & USART_CR1_PS));
+    assert(MODBUS_USART_CLK_FREQ / 9600 == usart.BRR);
+    USART_module_config(9600, ODD);
+    assert(0 != (usart.CR1 & USART_CR1_PS));
+    USART_module_config(115200, NONE);
+    assert(0 == (usart.CR1 & (USART_CR1_PS | USART_CR1_PCE | USART_CR1_M0)));
+    assert(0 != (usart.CR1 & USART_CR1_UE));
     check_transmit(driver);
     assert(17 == get_RTOR_value(1200));
     assert(17916 == get_ARR_value(1200));

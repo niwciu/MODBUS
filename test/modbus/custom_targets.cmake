@@ -100,7 +100,6 @@ if(CPPCHECK_EXECUTABLE)
 			--check-level=exhaustive
 			# --suppress=unusedFunction:../../../test/....
 			--suppress=unusedFunction:../../../test/modbus/master_PDU_read_test_runner.c:3
-			--suppress=unusedFunction:../../../lib/modbus/modbus_slave.c:135 ## ToDo Verify this ? -> shuldnt be reported
 			--checkers-report=cppcheck_checkers_report.txt
 			--error-exitcode=1
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}

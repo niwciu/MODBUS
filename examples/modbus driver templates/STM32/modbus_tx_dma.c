@@ -4,8 +4,16 @@
  */
 #include "modbus_driver_private.h"
 
+static volatile bool tx_failed;
+
+bool MODBUS_PORT(modbus_tx_failed)(void)
+{
+    return tx_failed;
+}
+
 void modbus_tx_init(void)
 {
+    tx_failed = false;
     RCC->MODBUS_DMA_CLK_REG |= MODBUS_DMA_CLK_EN;
     NVIC_SetPriority(MODBUS_DMA_IRQN, MODBUS_DMA_IRQ_PRIORITY);
     NVIC_EnableIRQ(MODBUS_DMA_IRQN);
@@ -20,6 +28,7 @@ void modbus_tx_config(void)
 
 void modbus_tx_start(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t msg_len)
 {
+    tx_failed = false;
     MODBUS_DMA_CHANNEL->CPAR = (uint32_t)(uintptr_t)&MODBUS_USART->TDR;
     MODBUS_DMA_CHANNEL->CMAR = (uint32_t)(uintptr_t)tx_msg;
     MODBUS_DMA_CHANNEL->CNDTR = msg_len;
@@ -46,7 +55,7 @@ void MODBUS_DMA_IRQHandler(void)
     {
         MODBUS_USART->CR1 &= ~USART_CR1_TCIE;
         modbus_DE_reset();
-        modbus_tx_complete();
+        tx_failed = true;
     }
     else
     {

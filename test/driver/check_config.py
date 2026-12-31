@@ -58,6 +58,16 @@ def check_selection(tmp):
         command(*shlex.split(line.replace("out/bridge", str(tmp / "mixed"))))
 
 
+def check_avr_export(tmp):
+    project = EXAMPLES / "ATmega328P_MODBUS_MASTER"
+    port = tmp / "avr"
+    out = tmp / "avr-build"
+    command("cmake", f"-DPORT={TEMPLATES}/ATmega328P/master", f"-DDEST={port}", "-P", TEMPLATES / "copy_port.cmake")
+    command("cmake", "-S", project, "-B", out, "-G", "Ninja", f"-DMODBUS_MASTER_DRIVER_DIR={port}", "-DCMAKE_BUILD_TYPE=Debug")
+    command("cmake", "--build", out)
+    check_image(out, {"MASTER": port}, {"MASTER": "IRQ_SW"}, True)
+
+
 def check_export(tmp):
     project = EXAMPLES / "STM32G070RB_MODBUS_MASTER"
     source = tmp / "restricted"
@@ -148,6 +158,7 @@ def external(tmp):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         check_selection(Path(tmp))
+        check_avr_export(Path(tmp))
         check_export(Path(tmp))
         external(Path(tmp))
     print("Role, driver, resource conflict and external integration checks passed")

@@ -123,14 +123,25 @@ add_definitions(${GLOBAL_DEFINES})
 link_libraries(unity)
 add_executable(${PROJECT_NAME} ${SRCS} ${TEST_SRCS})
 
-target_compile_options(${PROJECT_NAME} PRIVATE -fprofile-arcs -ftest-coverage)
-target_link_options(${PROJECT_NAME} PRIVATE -fprofile-arcs)
+add_executable(avr_baud_test
+    ../driver/avr_baud_test.c
+    ../../examples/ATmega328P_MODBUS_MASTER/Drivers/modbus_master/modbus_driver_interface.c
+    ../../examples/ATmega328P_MODBUS_SLAVE/Drivers/modbus_slave/modbus_driver_interface.c
+    mock_master_data_interface.c
+    ${SRCS}
+)
+target_include_directories(avr_baud_test PRIVATE ../driver/registers "../../examples/modbus driver templates/ATmega328P")
+
+option(MODBUS_SANITIZERS "Enable ASan and UBSan for the library and application tests" OFF)
+foreach(target ${PROJECT_NAME} avr_baud_test)
+    target_compile_options(${target} PRIVATE -fprofile-arcs -ftest-coverage)
+    target_link_options(${target} PRIVATE -fprofile-arcs)
+    if(MODBUS_SANITIZERS)
+        target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+        target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+    endif()
+endforeach()
 
 enable_testing()
 add_test(NAME modbus_unity COMMAND modbus_test -v)
-
-option(MODBUS_SANITIZERS "Enable ASan and UBSan for the library and application tests" OFF)
-if(MODBUS_SANITIZERS)
-    target_compile_options(${PROJECT_NAME} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
-    target_link_options(${PROJECT_NAME} PRIVATE -fsanitize=address,undefined)
-endif()
+add_test(NAME avr_baud COMMAND avr_baud_test)

@@ -71,6 +71,11 @@ def check_archive(elf, compiler, pairs, symbols):
         for pair in pairs.values():
             tx, de = pair.lower().split("_")
             expected.extend([f"modbus_tx_{tx}.c.obj", f"modbus_de_{de}.c.obj"])
+    for role, pair in pairs.items():
+        if compiler == "avr" and f"{role.lower()}_baud_rate_is_correct" not in symbols:
+            raise RuntimeError(f"Missing AVR baud check in {elf}")
+        if pair.startswith("DMA") and f"{role.lower()}_modbus_tx_failed" not in symbols:
+            raise RuntimeError(f"Missing DMA error check in {elf}")
     for role in ("MASTER", "SLAVE"):
         member = f"modbus_{role.lower()}.c.obj"
         if members.count(member) != int(role in pairs):
