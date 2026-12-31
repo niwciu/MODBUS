@@ -22,6 +22,7 @@ set(H_FUSE   0xde)
 set(E_FUSE   0xff)
 
 # Modbus configuration
+set(MODBUS_MCU ATmega328P)
 set(MODBUS_REQUIRED_ROLE SLAVE)
 set(MODBUS_SLAVE_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_slave" CACHE PATH "Modbus slave driver")
 

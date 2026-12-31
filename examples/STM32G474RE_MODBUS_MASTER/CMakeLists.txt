@@ -24,6 +24,7 @@ set(CMAKE_TOOLCHAIN_FILE ../config/STM32/Toolchain-arm-gcc.cmake)
 project(STM32G474RE_MODBUS_MASTER C ASM)
 
 # Modbus configuration
+set(MODBUS_MCU STM32G474)
 set(MODBUS_REQUIRED_ROLE MASTER)
 set(MODBUS_MASTER_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_master" CACHE PATH "Modbus master driver")
 

@@ -36,35 +36,14 @@ def check_avr(elf):
     return required - symbols(elf, "avr")
 
 
-def check_arm(project, elf):
-    required = set()
-    for config in project.rglob("*driver_config.h"):
-        if config.parent.name in ("modbus_master", "modbus_slave"):
-            board, role = project.name.split("_MODBUS_")
-            choice = DEFAULTS[board][role]
-            if role == "BRIDGE":
-                choice = choice[int(config.parent.name == "modbus_slave")]
-            for kind, handler in re.findall(r"^#define MODBUS_(\w+)_IRQHandler\s+(\w+)", config.read_text(), re.M):
-                if kind != "DMA" or choice.startswith("DMA"):
-                    required.add(handler)
-        if config.parent.name in ("Inc", "STM32G0_Drivers"):
-            required.update(
-                re.findall(
-                    r"^#define MODBUS_\w+_IRQHandler\s+(\w+)",
-                    config.read_text(),
-                    re.MULTILINE,
-                )
-            )
-    if "SLAVE" not in project.name:
-        required.add("SysTick_Handler")
+def check_arm(project, elf, ports, pairs):
+    check_vectors(elf, project, ports, pairs)
+    if "MASTER" in ports:
         core = next(project.rglob("core_init.c"), None)
         if core is None:
-            core = next((project / path for path in (project / "CMakeLists.txt").read_text().split() if path.endswith("core_init.c")))
+            core = next(project / path for path in (project / "CMakeLists.txt").read_text().split() if path.endswith("core_init.c"))
         if "SysTick_CTRL_TICKINT_Msk" not in core.read_text():
             raise RuntimeError(f"SysTick interrupt disabled in {core}")
-    if not any(name.startswith("TIM") for name in required):
-        raise RuntimeError(f"No handlers in {project}")
-    return required - symbols(elf, "arm-none-eabi")
 
 
 def build(project, mode):
@@ -74,27 +53,29 @@ def build(project, mode):
             raise RuntimeError(f"Master and example slave addresses differ in {project}")
     out = project / mode
     run("cmake", "-S", project, "-B", out, "-GNinja", f"-DCMAKE_BUILD_TYPE={mode}")
-    if project.parent == EXAMPLES:
-        board, role = project.name.split("_MODBUS_")
-        options = dict(re.findall(r"^(MODBUS_\w+):STRING=(.*)$", (out / "CMakeCache.txt").read_text(), re.M))
-        expected = {"MODBUS_ROLE": role}
-        roles = ("MASTER", "SLAVE") if role == "BRIDGE" else (role,)
-        pairs = DEFAULTS[board][role] if role == "BRIDGE" else (DEFAULTS[board][role],)
-        for r, pair in zip(roles, pairs):
-            expected[f"MODBUS_{r}_TX_MODE"], expected[f"MODBUS_{r}_DE_MODE"] = pair.split("_")
-        if options != expected:
-            raise RuntimeError(f"Unexpected defaults: {options}, expected {expected}")
+    board, role = project.name.split("_MODBUS_")
+    options = dict(re.findall(r"^(MODBUS_\w+):STRING=(.*)$", (out / "CMakeCache.txt").read_text(), re.M))
+    expected = {"MODBUS_ROLE": role}
+    roles = ("MASTER", "SLAVE") if role == "BRIDGE" else (role,)
+    pairs = DEFAULTS[board][role] if role == "BRIDGE" else (DEFAULTS[board][role],)
+    if project.parent != EXAMPLES:
+        pairs = ("IRQ_HW",)
+    for r, pair in zip(roles, pairs):
+        expected[f"MODBUS_{r}_TX_MODE"], expected[f"MODBUS_{r}_DE_MODE"] = pair.split("_")
+    if options != expected:
+        raise RuntimeError(f"Unexpected defaults: {options}, expected {expected}")
     run("cmake", "--build", out)
     (elf,) = out.glob("*.elf")
-    missing = check_avr(elf) if project.name.startswith("AT") else check_arm(project, elf)
-    if project.parent == EXAMPLES:
-        compiler = "avr" if board.startswith("AT") else "arm-none-eabi"
-        if compiler != "avr":
-            ports = {r: project / "Drivers" / ("modbus_" + r.lower()) for r in roles}
-            check_vectors(elf, project, ports, dict(zip(roles, pairs)))
-        check_archive(elf, compiler, dict(zip(roles, pairs)), symbols(elf, compiler))
-    if missing:
-        raise RuntimeError(f"{elf.name} missing strong IRQ handlers: {missing}")
+    compiler = "avr" if board.startswith("AT") else "arm-none-eabi"
+    modes = dict(zip(roles, pairs))
+    if compiler == "avr":
+        missing = check_avr(elf)
+        if missing:
+            raise RuntimeError(f"{elf.name} missing strong IRQ handlers: {missing}")
+    else:
+        ports = {r: project / "Drivers" / ("modbus_" + r.lower()) for r in roles}
+        check_arm(project, elf, ports, modes)
+    check_archive(elf, compiler, modes, symbols(elf, compiler))
 
 
 def check_drivers(tmp):

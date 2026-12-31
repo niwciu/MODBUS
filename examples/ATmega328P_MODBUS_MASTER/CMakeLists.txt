@@ -22,6 +22,7 @@ set(H_FUSE   0xde)
 set(E_FUSE   0xff)
 
 # Modbus configuration
+set(MODBUS_MCU ATmega328P)
 set(MODBUS_REQUIRED_ROLE MASTER)
 set(MODBUS_MASTER_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_master" CACHE PATH "Modbus master driver")
 

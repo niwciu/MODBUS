@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import tempfile
 
-from check_matrix import EXAMPLES, ROOT, TEMPLATES, command
+from check_matrix import EXAMPLES, ROOT, TEMPLATES, check_image, command
 
 
 def reject(project, *flags, error):
@@ -36,6 +36,12 @@ def check_selection(tmp):
     reject(master, "-DMODBUS_MASTER_DE_MODE=", error="MODBUS_MASTER_DE_MODE=")
     reject(master, f"-DMODBUS_MASTER_DRIVER_DIR={tmp}", error="driver.cmake")
     reject(master, f"-DMODBUS_MASTER_DRIVER_DIR={TEMPLATES}/STM32G070R/slave_usart2", error="DRIVER_ROLE=MASTER")
+    reject(master, f"-DMODBUS_MASTER_DRIVER_DIR={TEMPLATES}/STM32G474RE/master_usart1", error="driver MCU")
+    fixed = tmp / "fixed"
+    shutil.copytree(TEMPLATES / "ATmega328P/master", fixed)
+    with (fixed / "driver.cmake").open("a") as file:
+        file.write("\nset(DRIVER_PAIRS IRQ_SW DMA_HW)\n")
+    reject(EXAMPLES / "ATmega328P_MODBUS_MASTER", f"-DMODBUS_MASTER_DRIVER_DIR={fixed}", error="exactly one pair")
     avr = EXAMPLES / "ATmega328P_MODBUS_SLAVE"
     reject(avr, "-DMODBUS_SLAVE_TX_MODE=DMA", error="unsupported pair")
     reject(avr, "-DMODBUS_SLAVE_DE_MODE=HW", error="unsupported pair")
@@ -50,6 +56,33 @@ def check_selection(tmp):
                "-DMODBUS_MASTER_TX_MODE=DMA", "-DMODBUS_SLAVE_TX_MODE=DMA", error=conflict)
     for line in (ROOT / "snippets/bridge.inc").read_text().splitlines():
         command(*shlex.split(line.replace("out/bridge", str(tmp / "mixed"))))
+
+
+def check_export(tmp):
+    project = EXAMPLES / "STM32G070RB_MODBUS_MASTER"
+    source = tmp / "restricted"
+    port = tmp / "exported"
+    shutil.copytree(project / "Drivers/modbus_master", source)
+    manifest = source / "driver.cmake"
+    manifest.write_text(manifest.read_text().replace("IRQ_SW IRQ_HW DMA_SW DMA_HW", "DMA_HW"))
+    command("cmake", f"-DPORT={source}", f"-DDEST={port}", "-P", TEMPLATES / "copy_port.cmake")
+    # Place the NVIC setup and vector together. The call from init pulls this archive member into the ELF.
+    core = port / "modbus_driver_interface.c"
+    code = core.read_text()
+    start = code.index("static void USART_set_and_enable_interrupts(void)\n{")
+    end = code.index("static void TIMER_init", start)
+    setup = code[start:end].replace("static void", "void")
+    code = code[:start] + code[end:]
+    core.write_text(code.replace("static void USART_set_and_enable_interrupts", "void USART_set_and_enable_interrupts").replace("void MODBUS_USART_IRQHandler(void)", "void handle_usart_interrupt(void)"))
+    (port / "irq.c").write_text('#include "modbus_driver_private.h"\nvoid handle_usart_interrupt(void);\n' + setup + 'void MODBUS_USART_IRQHandler(void) { handle_usart_interrupt(); }\n')
+    with (port / "driver.cmake").open("a") as file:
+        file.write('\nlist(APPEND DRIVER_CORE "${CMAKE_CURRENT_LIST_DIR}/irq.c")\n')
+    out = tmp / "restricted-build"
+    flag = f"-DMODBUS_MASTER_DRIVER_DIR={port}"
+    reject(project, flag, "-DMODBUS_MASTER_TX_MODE=IRQ", error="unsupported pair")
+    command("cmake", "-S", project, "-B", out, "-G", "Ninja", flag, "-DCMAKE_BUILD_TYPE=Debug")
+    command("cmake", "--build", out)
+    check_image(out, {"MASTER": port}, {"MASTER": "DMA_HW"}, False)
 
 
 def external(tmp):
@@ -91,12 +124,13 @@ def external(tmp):
             active = role in (r, "BRIDGE")
             if (f" T get_{r.lower()}_RTU_driver_interface" in symbols) != active:
                 raise RuntimeError(f"Wrong external application role: {role}")
-            if active and (f"MODBUS_{r}_TX_MODE = IRQ" not in status or f"MODBUS_{r}_DE_MODE = SW" not in status):
+            tx = "DMA" if r == "MASTER" else "IRQ"
+            if active and (f"MODBUS_{r}_TX_MODE = {tx}" not in status or f"MODBUS_{r}_DE_MODE = HW" not in status):
                 raise RuntimeError(status)
     manifest = port / "driver.cmake"
     original = manifest.read_text()
     for change, error in [
-        ("set(DRIVER_PAIRS IRQ_SW DMA_HW)", "unsupported pair"),
+        ("set(DRIVER_PAIRS IRQ_HW DMA_SW)", "unsupported pair"),
         ("set(DRIVER_PAIRS IRQ_SW DMA_BAD)", "Invalid DRIVER_PAIRS"),
         ("set(DRIVER_DEFAULT BAD)", "Unsupported DRIVER_DEFAULT"),
         ("set(DRIVER_TX_DMA)", "missing module"),
@@ -114,5 +148,6 @@ def external(tmp):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         check_selection(Path(tmp))
+        check_export(Path(tmp))
         external(Path(tmp))
     print("Role, driver, resource conflict and external integration checks passed")

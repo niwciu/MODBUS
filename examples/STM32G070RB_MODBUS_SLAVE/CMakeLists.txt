@@ -26,6 +26,7 @@ set(CUSTOM_TARGETS_FILE_DIR ./custom_targets.cmake)
 project(STM32G070RB_MODBUS_SLAVE C ASM)
 
 # Modbus configuration
+set(MODBUS_MCU STM32G070)
 set(MODBUS_REQUIRED_ROLE SLAVE)
 set(MODBUS_SLAVE_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_slave" CACHE PATH "Modbus slave driver")
 

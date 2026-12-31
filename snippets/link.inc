@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(application C)
+set(MODBUS_MCU STM32G474)
 
 set(MODBUS_ROLE SLAVE CACHE STRING "Modbus role")
 set(MODBUS_SLAVE_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_slave" CACHE PATH "Modbus slave driver")

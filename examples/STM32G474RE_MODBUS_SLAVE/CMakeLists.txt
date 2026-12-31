@@ -24,6 +24,7 @@ set(CMAKE_TOOLCHAIN_FILE ../config/STM32/Toolchain-arm-gcc.cmake)
 project(STM32G474RE_MODBUS_SLAVE C ASM)
 
 # Modbus configuration
+set(MODBUS_MCU STM32G474)
 set(MODBUS_REQUIRED_ROLE SLAVE)
 set(MODBUS_SLAVE_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_slave" CACHE PATH "Modbus slave driver")
 
