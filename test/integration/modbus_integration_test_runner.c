@@ -21,6 +21,10 @@ TEST_GROUP_RUNNER(Modbus_integration_test)
     RUN_TEST_CASE(Modbus_integration_test, GivenLateByteAfterDeadlineThenEarlierFrameEndWins);
     RUN_TEST_CASE(Modbus_integration_test, GivenOtherSlaveBeforeResponseThenNoManagerPollIsRequired);
     RUN_TEST_CASE(Modbus_integration_test, GivenOtherSlaveAtDeadlineThenTimeoutIsNotExtended);
+    RUN_TEST_CASE(Modbus_integration_test, GivenActivityAtFrameEndThenMasterWaitsForSilenceAndRetries);
+    RUN_TEST_CASE(Modbus_integration_test, GivenActivityAtFrameEndThenSlaveRejectsRequestAndReceivesNextFrame);
+    RUN_TEST_CASE(Modbus_integration_test, GivenInterruptedForeignFrameThenMasterAcceptsAddressedResponse);
+    RUN_TEST_CASE(Modbus_integration_test, GivenBusyAtFrameEndThenNewSilenceDoesNotExtendDeadline);
 #ifdef MASTER_DMA
     RUN_TEST_CASE(Modbus_integration_test, GivenOldFrameTimerAtRecoveryThenOnlyNewGapAllowsRetry);
     RUN_TEST_CASE(Modbus_integration_test, GivenSecondDeferralBeforeDeadlineThenOriginalTimeoutIsPreserved);

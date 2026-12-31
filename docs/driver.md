@@ -32,6 +32,8 @@ On the STM32 master, USART TC opens the response window for bytes, frame errors 
 
 At 3.5T the STM32 master stops RX interrupts for the addressed frame. Its data, length, error status and deadline result remain unchanged until the manager processes it. Later traffic cannot turn an on-time response into a timeout. The library supplies the expected slave ID as the second argument to the private `master_bind_rx_buffer()` hook. For another ID, the driver discards the frame and its errors at 3.5T and keeps listening without a manager call or a new timeout. CRC and PDU validation remain in the library.
 
+On both STM32 roles, BUSY, RXNE or a pending FE, NE, PE or ORE at the 3.5T timer interrupt makes the boundary ambiguous. The driver rejects the frame and waits for fresh silence. Keep interrupt latency short. A delayed handler can reject a valid frame if the next character has already started. Traffic after the master has closed the frame cannot change the result.
+
 ## TX and errors
 
 On G474 enable both DMA1 and DMAMUX1 clocks in RCC. After DMA TC wait for USART TC. Release software DE before the success callback. The USART controls hardware DE. TEIF takes priority over TCIF and aborts the attempt without confirming delivery. The master applies the frame error retry limit. The slave resumes reception without a response sent event.

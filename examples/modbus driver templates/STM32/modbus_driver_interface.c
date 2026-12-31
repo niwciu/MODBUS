@@ -19,6 +19,8 @@ static driver_subscr_cb_t frame_error_cb = NULL;
 
 static volatile driver_timer_status_t FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 
+static uint32_t rx_frame_arr;
+static uint32_t rx_gap_arr;
 static volatile bool rx_activity;
 static volatile bool waiting_for_tx_complete;
 static volatile bool receiving_response;
@@ -125,6 +127,7 @@ static void usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t ms
     FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
     MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
     MODBUS_TIMER->SR &= ~TIM_SR_UIF;
+    MODBUS_TIMER->ARR = rx_frame_arr;
     MODBUS_USART->ICR = USART_ICR_RTOCF;
     modbus_DE_set();
     modbus_tx_start(tx_msg, msg_len);
@@ -225,6 +228,15 @@ static void report_frame_error(void)
     }
 }
 
+static void restart_rx_timer(uint32_t arr)
+{
+    MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
+    MODBUS_TIMER->ARR = arr;
+    MODBUS_TIMER->EGR = TIM_EGR_UG;
+    MODBUS_TIMER->SR &= ~TIM_SR_UIF;
+    MODBUS_TIMER->CR1 |= TIM_CR1_CEN;
+}
+
 void MODBUS_USART_IRQHandler(void)
 {
     uint32_t modbus_usart_ISR = MODBUS_USART->ISR;
@@ -234,7 +246,8 @@ void MODBUS_USART_IRQHandler(void)
     }
 
     // Reading RDR clears RXNE before the manager can check the bus.
-    if (modbus_usart_ISR & (USART_ISR_RXNE_RXFNE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE | USART_ISR_ORE))
+    bool data_or_error = modbus_usart_ISR & (USART_ISR_RXNE_RXFNE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE | USART_ISR_ORE);
+    if (data_or_error)
     {
         rx_activity = true;
     }
@@ -242,8 +255,7 @@ void MODBUS_USART_IRQHandler(void)
     // ======= TIMEOUT (1.5T Modbus) =======
     if ((NULL != rx_msg) && (modbus_usart_ISR & USART_ISR_RTOF))
     {
-        MODBUS_TIMER->EGR |= TIM_EGR_UG;
-        MODBUS_TIMER->CR1 |= TIM_CR1_CEN;
+        restart_rx_timer(rx_frame_arr);
         if (rx_frame_active() && (!receiving_response || response_address_matches()) && (NULL != t_1_5_char_break_cb))
         {
             t_1_5_char_break_cb();
@@ -296,6 +308,12 @@ void MODBUS_USART_IRQHandler(void)
         }
     }
 
+    // Discard a pending timer update from the interrupted gap.
+    if (data_or_error && (FRAME_RECEIVED == FRAME_DETECTION_FLAG) && rx_frame_active())
+    {
+        restart_rx_timer(rx_gap_arr);
+    }
+
     if (modbus_usart_ISR & USART_ISR_TC)
     {
         if (MODBUS_USART->CR1 & USART_CR1_TCIE)
@@ -346,6 +364,14 @@ void MODBUS_TIMER_IRQHandler(void)
         }
         if (rx_frame_active())
         {
+            // The USART interrupt may still be pending when the timer expires.
+            if (MODBUS_USART->ISR & (USART_ISR_BUSY | USART_ISR_RXNE_RXFNE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE | USART_ISR_ORE))
+            {
+                report_frame_error();
+                restart_rx_timer(rx_gap_arr);
+                return;
+            }
+            MODBUS_TIMER->ARR = rx_frame_arr;
             finish_frame();
         }
         FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
@@ -423,7 +449,11 @@ static void TIMER_init(baud_t baud)
     MODBUS_TIMER->CR1 |= TIM_CR1_OPM | TIM_CR1_URS;
     MODBUS_TIMER->DIER = TIM_DIER_UIE;
     MODBUS_TIMER->PSC = MODBUS_TIMER_CLK_FREQ / 1000000 - 1;
-    MODBUS_TIMER->ARR = get_ARR_value(baud);
+    uint32_t actual_baud = MODBUS_USART_CLK_FREQ / get_USART_divisor(baud);
+    uint32_t slower_baud = (baud < actual_baud) ? baud : actual_baud;
+    rx_gap_arr = (baud <= 19200U) ? 38500000U / slower_baud : 1749U;
+    rx_frame_arr = get_ARR_value(baud);
+    MODBUS_TIMER->ARR = rx_frame_arr;
     NVIC_SetPriority(MODBUS_TIMER_IRQN, MODBUS_TIMER_IRQ_PRIORITY);
     NVIC_EnableIRQ(MODBUS_TIMER_IRQN);
 }

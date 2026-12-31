@@ -19,6 +19,8 @@ extern void (*mock_hreg_callback)(void);
 bool master_tx_active(void);
 bool slave_tx_active(void);
 void master_timer_EVENT(void);
+void master_interrupt_gap(unsigned int event);
+void slave_interrupt_gap(unsigned int event);
 void master_pending_byte(void);
 void master_late_events(void);
 unsigned int master_old_timer_EVENT(void);
@@ -292,6 +294,88 @@ static void receive_other_slave_frame(bool poll, bool damaged)
         update_modbus_master_manager();
     }
     master_timer_EVENT();
+}
+
+TEST(Modbus_integration_test, GivenActivityAtFrameEndThenMasterWaitsForSilenceAndRetries)
+{
+    for (unsigned int i = 0; i < 12; i++)
+    {
+        prepare_response();
+        master_receive_frame(resp, sizeof(resp));
+        update_modbus_master_manager();
+        master_interrupt_gap(i);
+        update_modbus_master_manager();
+        TEST_ASSERT_EQUAL(0, mock_master_holding_reg[0]);
+        TEST_ASSERT_FALSE(master_tx_active());
+        master_timer_EVENT();
+        update_modbus_master_manager();
+        update_modbus_master_manager();
+        send_req();
+        receive_resp(7, false);
+        TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+        mock_master_holding_reg[0] = 0;
+    }
+}
+
+TEST(Modbus_integration_test, GivenActivityAtFrameEndThenSlaveRejectsRequestAndReceivesNextFrame)
+{
+    for (unsigned int i = 0; i < 12; i++)
+    {
+        start_read();
+        master_send_frame(req, sizeof(req));
+        update_modbus_master_manager();
+        slave_receive_frame(req, sizeof(req));
+        check_modbus_request();
+        slave_interrupt_gap(i);
+        check_modbus_request();
+        TEST_ASSERT_FALSE(slave_tx_active());
+        slave_timer_EVENT();
+        check_modbus_request();
+        TEST_ASSERT_FALSE(slave_tx_active());
+        slave_receive_frame(req, sizeof(req));
+        check_modbus_request();
+        slave_timer_EVENT();
+        check_modbus_request();
+        receive_resp(7, false);
+        TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+        mock_master_holding_reg[0] = 0;
+    }
+}
+
+TEST(Modbus_integration_test, GivenBusyAtFrameEndThenNewSilenceDoesNotExtendDeadline)
+{
+    prepare_response();
+    for (int i = 1; i < MODBUS_MASTER_RESP_TIME_OUT_MS; i++)
+    {
+        update_modbus_master_timout_timer();
+    }
+    master_receive_frame(resp, sizeof(resp));
+    update_modbus_master_manager();
+    master_interrupt_gap(0);
+    update_modbus_master_timout_timer();
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
+    TEST_ASSERT_EQUAL(0, mock_master_holding_reg[0]);
+    start_read();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
+TEST(Modbus_integration_test, GivenInterruptedForeignFrameThenMasterAcceptsAddressedResponse)
+{
+    prepare_response();
+    modbus_buf_t other[] = {2, 3, 2};
+    master_receive_frame(other, sizeof(other));
+    master_interrupt_gap(1);
+    master_receive_frame(NULL, 0);
+    master_timer_EVENT();
+    master_receive_frame(resp, sizeof(resp));
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
 }
 
 TEST(Modbus_integration_test, GivenLateUsartErrorAfterFrameEndThenCompletedResponseIsPreserved)

@@ -42,6 +42,38 @@ void MODBUS_PORT(receive_frame)(const modbus_buf_t *data, unsigned int len)
     usart.ISR = 0;
 }
 
+void MODBUS_PORT(interrupt_gap)(unsigned int event)
+{
+    const uint32_t activity[] = {USART_ISR_BUSY, USART_ISR_RXNE_RXFNE, USART_ISR_FE, USART_ISR_NE, USART_ISR_PE, USART_ISR_ORE};
+    // BUSY can clear without a byte (0) or precede RXNE (6). Only data and errors raise a USART interrupt.
+    bool timer_first = (event <= 6);
+    unsigned int index = event % 6;
+    TEST_ASSERT_TRUE(timer.CR1 & TIM_CR1_CEN);
+    timer.CR1 &= ~TIM_CR1_CEN;
+    timer.SR = TIM_SR_UIF;
+    usart.RDR = 0x55;
+    usart.ISR = activity[index];
+    if (timer_first)
+    {
+        MODBUS_TIMER_IRQHandler();
+        TEST_ASSERT_TRUE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
+        TEST_ASSERT_TRUE(timer.CR1 & TIM_CR1_CEN);
+        TEST_ASSERT_EQUAL_UINT32(4010, timer.ARR);
+        if (6 == event)
+        {
+            usart.ISR = USART_ISR_RXNE_RXFNE;
+        }
+    }
+    if (0 != event)
+    {
+        MODBUS_USART_IRQHandler();
+    }
+    usart.ISR = 0;
+    MODBUS_TIMER_IRQHandler();
+    TEST_ASSERT_TRUE(timer.CR1 & TIM_CR1_CEN);
+    TEST_ASSERT_EQUAL_UINT32(4010, timer.ARR);
+}
+
 static void check_DE(void)
 {
 #ifdef TEST_SW
