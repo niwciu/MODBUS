@@ -1,0 +1,111 @@
+#include "unity/fixture/unity_fixture.h"
+#include "../driver/STM32_registers.h"
+
+#define timer_EVENT MODBUS_PORT(timer_EVENT)
+
+bool MODBUS_PORT(tx_active)(void)
+{
+#ifdef TEST_IRQ
+    return 0 != (usart.CR1 & USART_CR1_TXEIE_TXFNFIE);
+#else
+    return 0 != (channel.CCR & DMA_CCR_EN);
+#endif
+}
+
+void timer_EVENT(void)
+{
+    TEST_ASSERT_TRUE(timer.CR1 & TIM_CR1_CEN);
+    timer.CR1 &= ~TIM_CR1_CEN;
+    timer.SR = TIM_SR_UIF;
+    MODBUS_TIMER_IRQHandler();
+}
+
+void MODBUS_PORT(receive_frame)(const modbus_buf_t *data, unsigned int len)
+{
+    TEST_ASSERT_TRUE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
+    while (len--)
+    {
+        usart.RDR = *data++;
+        usart.ISR = USART_ISR_RXNE_RXFNE;
+        MODBUS_USART_IRQHandler();
+    }
+    usart.ISR = USART_ISR_RTOF;
+    MODBUS_USART_IRQHandler();
+    usart.ISR = 0;
+}
+
+static void check_DE(void)
+{
+#ifdef TEST_SW
+    TEST_ASSERT_EQUAL_UINT32(MODBUS_USART_DE_SET_PIN, de_port.BSRR);
+#else
+    TEST_ASSERT_TRUE(usart.CR3 & USART_CR3_DEM);
+#endif
+}
+
+void MODBUS_PORT(send_frame)(modbus_buf_t *data, unsigned int len)
+{
+    TEST_ASSERT_TRUE(MODBUS_PORT(tx_active)());
+#ifdef TEST_IRQ
+    for (unsigned int i = 0; i < len; i++)
+    {
+        data[i] = usart.TDR;
+        usart.ISR = USART_ISR_TXE_TXFNF;
+        MODBUS_USART_IRQHandler();
+    }
+#else
+    TEST_ASSERT_EQUAL_UINT32(len, channel.CNDTR);
+    // Non-PIE host executable keeps the static RTU buffers in the CMSIS address range.
+    const modbus_buf_t *buf = (const modbus_buf_t *)(uintptr_t)channel.CMAR;
+    for (unsigned int i = 0; i < len; i++)
+    {
+        data[i] = buf[i];
+    }
+    channel.CNDTR = 0;
+    dma.ISR = MODBUS_DMA_ISR_TCIF;
+    MODBUS_DMA_IRQHandler();
+#endif
+    check_DE();
+    TEST_ASSERT_TRUE(usart.CR1 & USART_CR1_TCIE);
+    usart.ISR = USART_ISR_TC;
+    MODBUS_USART_IRQHandler();
+    usart.ISR = 0;
+#ifdef TEST_SW
+    TEST_ASSERT_EQUAL_UINT32(MODBUS_USART_DE_RESET_PIN, de_port.BSRR);
+#endif
+}
+
+#ifndef TEST_IRQ
+void MODBUS_PORT(dma_error_EVENT)(unsigned int sent)
+{
+    TEST_ASSERT_TRUE(MODBUS_PORT(tx_active)());
+    channel.CNDTR -= sent;
+    usart.ISR = 0;
+    dma.ISR = MODBUS_DMA_ISR_TEIF | MODBUS_DMA_ISR_TCIF;
+    MODBUS_DMA_IRQHandler();
+    MODBUS_DMA_IRQHandler();
+    check_DE();
+    TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_TCIE);
+    TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_RE);
+}
+
+void MODBUS_PORT(drain_tx)(bool tc)
+{
+    usart.ISR = tc ? USART_ISR_TC : 0;
+    MODBUS_USART_IRQHandler();
+    timer_EVENT();
+    TEST_ASSERT_TRUE(timer.ARR >= 4010);
+    TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
+#ifdef TEST_SW
+    TEST_ASSERT_EQUAL_UINT32(MODBUS_USART_DE_RESET_PIN, de_port.BSRR);
+#endif
+    usart.ISR = USART_ISR_BUSY;
+    timer_EVENT();
+    TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
+    usart.ISR = USART_ISR_RXNE_RXFNE | USART_ISR_RTOF;
+    MODBUS_USART_IRQHandler();
+    timer_EVENT();
+    TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
+    usart.ISR = 0;
+}
+#endif
