@@ -3,6 +3,7 @@
 #include "modbus_slave.h"
 #include "modbus_RTU.h"
 #include "modbus_crc.h"
+#include "frame_event.h"
 
 TEST_GROUP(Modbus_integration_test);
 
@@ -70,6 +71,10 @@ TEST_TEAR_DOWN(Modbus_integration_test)
     register_app_data_to_modbus_slave_hreg_table(0, NULL);
     register_slave_req_recived_event_cb(NULL);
     register_slave_resp_send_event_cb(NULL);
+#ifdef TEST_FRAME_EVENTS
+    before_frame_flag_read = NULL;
+    after_frame_flag_read = NULL;
+#endif
     mock_hreg_callback = NULL;
 }
 
@@ -295,6 +300,81 @@ static void receive_other_slave_frame(bool poll, bool damaged)
     }
     master_timer_EVENT();
 }
+
+#ifdef TEST_FRAME_EVENTS
+static void finish_response(void)
+{
+    before_frame_flag_read = NULL;
+    master_timer_EVENT();
+}
+
+static void finish_response_before_timeout(void)
+{
+    after_frame_flag_read = NULL;
+    master_timer_EVENT();
+    update_modbus_master_timout_timer();
+}
+
+TEST(Modbus_integration_test, GivenErrorPublishedDuringManagerCallThenMasterRetries)
+{
+    prepare_response();
+    master_receive_frame(resp, sizeof(resp));
+    update_modbus_master_manager();
+    master_interrupt_gap(0);
+    before_frame_flag_read = finish_response;
+    update_modbus_master_manager();
+    TEST_ASSERT_NULL(before_frame_flag_read);
+    TEST_ASSERT_EQUAL(0, mock_master_holding_reg[0]);
+    update_modbus_master_manager();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
+TEST(Modbus_integration_test, GivenFrameCompletedAfterFlagReadThenLaterTimeoutIsIgnored)
+{
+    prepare_response();
+    for (int i = 1; i < MODBUS_MASTER_RESP_TIME_OUT_MS; i++)
+    {
+        update_modbus_master_timout_timer();
+    }
+    master_receive_frame(resp, sizeof(resp));
+    update_modbus_master_manager();
+    after_frame_flag_read = finish_response_before_timeout;
+    update_modbus_master_manager();
+    TEST_ASSERT_NULL(after_frame_flag_read);
+    update_modbus_master_manager();
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+    TEST_ASSERT_EQUAL(0, modbus_master_error_rep.resp_read_error);
+}
+
+static void interrupt_request(void)
+{
+    before_frame_flag_read = NULL;
+    slave_interrupt_gap(0);
+    slave_timer_EVENT();
+}
+
+TEST(Modbus_integration_test, GivenErrorPublishedDuringManagerCallThenSlaveDiscardsRequest)
+{
+    start_read();
+    master_send_frame(req, sizeof(req));
+    update_modbus_master_manager();
+    slave_receive_frame(req, sizeof(req));
+    check_modbus_request();
+    before_frame_flag_read = interrupt_request;
+    check_modbus_request();
+    TEST_ASSERT_NULL(before_frame_flag_read);
+    TEST_ASSERT_FALSE(slave_tx_active());
+    slave_receive_frame(req, sizeof(req));
+    check_modbus_request();
+    slave_timer_EVENT();
+    check_modbus_request();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
+#endif
 
 TEST(Modbus_integration_test, GivenActivityAtFrameEndThenMasterWaitsForSilenceAndRetries)
 {

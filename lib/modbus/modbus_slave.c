@@ -258,7 +258,11 @@ static void handle_modbus_slave_idle_state(void)
  */
 static void handle_modbus_slave_msg_recived_state(void)
 {
-    if ((MODBUS_FLAG_SET == FRAME_ERROR_FLAG) && (MODBUS_FLAG_SET == TIMER_3_5_CHAR_FLAG))
+    if (MODBUS_FLAG_SET != TIMER_3_5_CHAR_FLAG)
+    {
+        return;
+    }
+    if (MODBUS_FLAG_SET == FRAME_ERROR_FLAG)
     {
         slave_msg_ptr->req.len = 0;
         slave_manager_state_machine = MODBUS_SLAVE_IDLE;
@@ -266,7 +270,7 @@ static void handle_modbus_slave_msg_recived_state(void)
         TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
         TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
     }
-    else if ((MODBUS_FLAG_CLEARED == FRAME_ERROR_FLAG) && (MODBUS_FLAG_SET == TIMER_3_5_CHAR_FLAG))
+    else if (MODBUS_FLAG_CLEARED == FRAME_ERROR_FLAG)
     {
         notify_req_msg_received_event();
         parse_master_request_and_prepare_resp(slave_msg_ptr);
@@ -277,10 +281,6 @@ static void handle_modbus_slave_msg_recived_state(void)
         slave_manager_state_machine = MODBUS_SLAVE_TRANSMITTING_RESP;
         TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
         slave_RTU_driver->send(slave_msg_ptr->resp.data, slave_msg_ptr->resp.len);
-    }
-    else
-    {
-        // Do nothing until flags are set as expected
     }
 }
 

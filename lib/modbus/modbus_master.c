@@ -843,11 +843,12 @@ static void modbus_master_transmitting_state_handling(void)
  */
 static void modbus_master_resp_waiting_state_handling(void)
 {
+    bool timeout = resp_timeout_expired;
     if (MODBUS_FLAG_SET == MODBUS_MASTER_TIMER_1_5_CHAR_FLAG)
     {
         modbus_master_RTU_recv_state_handle();
     }
-    else if (resp_timeout_expired)
+    else if (timeout)
     {
         modbus_master_resp_timeout_handle();
     }
@@ -936,25 +937,26 @@ static void modbus_master_RTU_recv_state_handle(void)
  */
 static void modbus_master_resp_recived_state_handling(void)
 {
-    if ((MODBUS_FLAG_SET == MODBUS_MASTER_FRAME_ERROR_FLAG) && (MODBUS_FLAG_SET == MODBUS_MASTER_TIMER_3_5_CHAR_FLAG))
+    // Sample timeout first. The ISR publishes errors before the 3.5T flag.
+    bool timeout = resp_timeout_expired;
+    if (MODBUS_FLAG_SET == MODBUS_MASTER_TIMER_3_5_CHAR_FLAG)
     {
-        modbus_master_frame_error_state_handling();
-    }
-    else if ((MODBUS_FLAG_SET == MODBUS_MASTER_RTU_CRC_ERROR_FLAG) && (MODBUS_FLAG_SET == MODBUS_MASTER_TIMER_3_5_CHAR_FLAG))
-    {
-        modbus_master_RTU_CRC_error_state_handling();
-    }
-    else if ((MODBUS_FLAG_CLEARED == MODBUS_MASTER_FRAME_ERROR_FLAG) && (MODBUS_FLAG_CLEARED == MODBUS_MASTER_RTU_CRC_ERROR_FLAG) && (MODBUS_FLAG_SET == MODBUS_MASTER_TIMER_3_5_CHAR_FLAG))
-    {
-        modbus_master_msg_recived_correctly_state_handle();
-    }
-    else
-    {
-        // do nothing untill 3_5TFlag or timeout event accour
-        if (resp_timeout_expired)
+        if (MODBUS_FLAG_SET == MODBUS_MASTER_FRAME_ERROR_FLAG)
         {
-            modbus_master_resp_timeout_handle();
+            modbus_master_frame_error_state_handling();
         }
+        else if (MODBUS_FLAG_SET == MODBUS_MASTER_RTU_CRC_ERROR_FLAG)
+        {
+            modbus_master_RTU_CRC_error_state_handling();
+        }
+        else
+        {
+            modbus_master_msg_recived_correctly_state_handle();
+        }
+    }
+    else if (timeout)
+    {
+        modbus_master_resp_timeout_handle();
     }
 }
 
