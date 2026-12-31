@@ -3,41 +3,7 @@
  * @brief Exercise the example USART interrupt with RAM-backed CMSIS registers.
  */
 #include <assert.h>
-#include "modbus_driver_config.h"
-
-static USART_TypeDef usart;
-static TIM_TypeDef timer;
-
-static GPIO_TypeDef de_port;
-static DMA_TypeDef dma;
-static DMA_Channel_TypeDef channel;
-static DMAMUX_Channel_TypeDef mux;
-static RCC_TypeDef clocks;
-
-#undef MODBUS_USART
-#undef MODBUS_TIMER
-#undef MODBUS_USART_DE_PORT
-#undef MODBUS_USART_HW_DE_PORT
-#undef MODBUS_DMA
-#undef MODBUS_DMA_CHANNEL
-#undef MODBUS_DMAMUX_CHANNEL
-#undef RCC
-#undef NVIC_SetPriority
-#undef NVIC_EnableIRQ
-#define MODBUS_USART (&usart)
-#define MODBUS_TIMER (&timer)
-#define MODBUS_USART_DE_PORT (&de_port)
-#define MODBUS_USART_HW_DE_PORT (&de_port)
-#define MODBUS_DMA (&dma)
-#define MODBUS_DMA_CHANNEL (&channel)
-#define MODBUS_DMAMUX_CHANNEL (&mux)
-#define RCC (&clocks)
-#define NVIC_SetPriority(irq, priority) ((void)0)
-#define NVIC_EnableIRQ(irq) ((void)0)
-
-#include "modbus_driver_interface.c"
-#include TX_SOURCE
-#include DE_SOURCE
+#include "STM32_registers.h"
 
 static unsigned int completed;
 
@@ -56,12 +22,14 @@ static void check_transmit(const modbus_RTU_driver_struct_t *driver)
     driver->subscribe_msg_tx_done_cb(tx_done);
     modbus_DE_init();
     modbus_DE_config();
-    modbus_tx_init();
+    modbus_tx_init(115200);
     modbus_tx_config();
     driver->send(NULL, 2);
     driver->send(bytes, 0);
     assert(0 == usart.TDR);
+#ifdef TEST_DMA
     assert(0 == channel.CNDTR);
+#endif
     driver->send(bytes, 2);
 #ifdef TEST_SW
     assert(0 == (usart.CR3 & USART_CR3_DEM));
@@ -80,6 +48,7 @@ static void check_transmit(const modbus_RTU_driver_struct_t *driver)
     assert(0 != (channel.CCR & DMA_CCR_EN));
     MODBUS_DMA_IRQHandler();
     assert(0 != (channel.CCR & DMA_CCR_EN));
+    channel.CNDTR = 0;
     dma.ISR = MODBUS_DMA_ISR_TCIF;
     MODBUS_DMA_IRQHandler();
     assert(0 == (channel.CCR & DMA_CCR_EN));
@@ -107,14 +76,34 @@ static void check_transmit(const modbus_RTU_driver_struct_t *driver)
     assert(0 == de_port.BSRR);
 #endif
 #ifdef TEST_DMA
-    const uint32_t errors[] = {MODBUS_DMA_ISR_TEIF, MODBUS_DMA_ISR_TEIF | MODBUS_DMA_ISR_TCIF};
-    for (unsigned int i = 0; i < 2; i++)
+    const uint32_t errors[] = {MODBUS_DMA_ISR_TEIF, MODBUS_DMA_ISR_TEIF | MODBUS_DMA_ISR_TCIF, MODBUS_DMA_ISR_TCIF};
+    for (unsigned int i = 0; i < 3; i++)
     {
         driver->send(bytes, 2);
         assert(!MODBUS_PORT(modbus_tx_failed)());
+        channel.CNDTR -= (i != 0);
+        usart.ISR = 0;
         dma.ISR = errors[i];
         MODBUS_DMA_IRQHandler();
         MODBUS_USART_IRQHandler();
+        assert(!MODBUS_PORT(modbus_tx_failed)());
+        assert(0 != (timer.CR1 & TIM_CR1_CEN));
+        if (i)
+        {
+            usart.ISR = USART_ISR_TC;
+            MODBUS_USART_IRQHandler();
+        }
+        timer.SR = TIM_SR_UIF;
+        MODBUS_TIMER_IRQHandler();
+        assert(!MODBUS_PORT(modbus_tx_failed)());
+        assert(1749 == timer.ARR);
+        usart.ISR = USART_ISR_RXNE_RXFNE;
+        timer.SR = TIM_SR_UIF;
+        MODBUS_TIMER_IRQHandler();
+        assert(!MODBUS_PORT(modbus_tx_failed)());
+        usart.ISR = 0;
+        timer.SR = TIM_SR_UIF;
+        MODBUS_TIMER_IRQHandler();
         assert(MODBUS_PORT(modbus_tx_failed)());
         assert(1 == completed);
         assert(0 == (channel.CCR & DMA_CCR_EN));
@@ -124,8 +113,10 @@ static void check_transmit(const modbus_RTU_driver_struct_t *driver)
 #endif
     }
     driver->send(bytes, 2);
+    channel.CNDTR = 0;
     dma.ISR = MODBUS_DMA_ISR_TCIF;
     MODBUS_DMA_IRQHandler();
+    usart.ISR = USART_ISR_TC;
     MODBUS_USART_IRQHandler();
     assert(!MODBUS_PORT(modbus_tx_failed)());
     assert(2 == completed);
@@ -151,13 +142,17 @@ int main(void)
     modbus_buf_t data[256] = {0};
     modbus_req_resp_t msg = {.data = data, .len = 0};
 
+    usart.PRESC = 2;
+    usart.CR1 = USART_CR1_OVER8 | USART_CR1_FIFOEN;
     USART_module_config(115200, NONE);
+    assert(0 == usart.PRESC);
+    assert(0 == (usart.CR1 & (USART_CR1_OVER8 | USART_CR1_FIFOEN)));
     assert(USART_CR2_STOP_1 == (usart.CR2 & USART_CR2_STOP));
     USART_module_config(9600, EVEN);
     assert(0 == (usart.CR2 & USART_CR2_STOP));
     assert(0 != (usart.CR1 & USART_CR1_PCE));
     assert(0 == (usart.CR1 & USART_CR1_PS));
-    assert(MODBUS_USART_CLK_FREQ / 9600 == usart.BRR);
+    assert((MODBUS_USART_CLK_FREQ + 4800U) / 9600 == usart.BRR);
     USART_module_config(9600, ODD);
     assert(0 != (usart.CR1 & USART_CR1_PS));
     USART_module_config(115200, NONE);

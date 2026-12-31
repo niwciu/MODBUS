@@ -53,11 +53,38 @@ const modbus_RTU_driver_struct_t *get_RTU_driver_interface(void)
     return &RTU_driver_interface;
 }
 
+bool MODBUS_PORT(subscribe_before_init)(void)
+{
+    return true;
+}
+
+static uint32_t get_USART_divisor(baud_t baud)
+{
+    return (MODBUS_USART_CLK_FREQ + baud / 2U) / baud;
+}
+
+bool MODBUS_PORT(baud_rate_is_correct)(baud_t baud)
+{
+    if ((0 == baud) || (baud > MODBUS_USART_CLK_FREQ / 16U) || (MODBUS_TIMER_CLK_FREQ < 1000000U) || (0 != MODBUS_TIMER_CLK_FREQ % 1000000U))
+    {
+        return false;
+    }
+    uint32_t divisor = get_USART_divisor(baud);
+    if ((divisor > UINT16_MAX) || (38500000U / baud >= UINT16_MAX))
+    {
+        return false;
+    }
+    uint32_t expected_clock = divisor * baud;
+    uint32_t error = (expected_clock > MODBUS_USART_CLK_FREQ) ? expected_clock - MODBUS_USART_CLK_FREQ : MODBUS_USART_CLK_FREQ - expected_clock;
+    return (error <= expected_clock / 40U) && (get_ARR_value(baud) <= UINT16_MAX);
+}
+
 static void usart_init(uint32_t Baud, parity_t parity)
 {
+    rx_msg = NULL;
     USART_GPIO_init();
-    modbus_tx_init();
     USART_module_config(Baud, parity);
+    modbus_tx_init(Baud);
     FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
     TIMER_init(Baud);
     USART_set_and_enable_interrupts();
@@ -65,26 +92,29 @@ static void usart_init(uint32_t Baud, parity_t parity)
 
 static void usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t msg_len)
 {
+    FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
+    MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
+    MODBUS_TIMER->SR &= ~TIM_SR_UIF;
+    MODBUS_USART->ICR = USART_ICR_RTOCF;
     if ((NULL != tx_msg) && (0 < msg_len))
     {
+        MODBUS_USART->CR1 &= ~(USART_CR1_RE | USART_CR1_RTOIE | USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE);
         modbus_DE_set();
         modbus_tx_start(tx_msg, msg_len);
     }
-    // Stop the previous frame timer before retrying a request.
-    FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
-    MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
-    MODBUS_USART->ICR |= USART_ICR_RTOCF;
 }
 
 static void enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf)
 {
+    MODBUS_USART->RQR = USART_RQR_RXFRQ;
+    MODBUS_USART->ICR = USART_ICR_RTOCF | USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
     rx_msg = recv_buf;
-    MODBUS_USART->CR1 |= USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE;
+    MODBUS_USART->CR1 |= USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE | USART_CR1_RTOIE;
 }
 
 static void disable_usart_rx_interrupt(void)
 {
-    MODBUS_USART->CR1 &= ~(USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE);
+    MODBUS_USART->CR1 &= ~(USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE | USART_CR1_RTOIE);
     rx_msg = NULL;
 }
 
@@ -108,8 +138,18 @@ static void msg_frame_error_callback_subscribe(driver_subscr_cb_t callback)
     frame_error_cb = callback;
 }
 
+void modbus_restore_rx(void)
+{
+    MODBUS_USART->CR1 |= USART_CR1_RE;
+    if (NULL != rx_msg)
+    {
+        enable_usart_rx_interrupt(rx_msg);
+    }
+}
+
 void modbus_tx_complete(void)
 {
+    modbus_restore_rx();
     if (NULL != msg_tx_complete_cb)
     {
         msg_tx_complete_cb();
@@ -119,9 +159,13 @@ void modbus_tx_complete(void)
 void MODBUS_USART_IRQHandler(void)
 {
     uint32_t modbus_usart_ISR = MODBUS_USART->ISR;
+    if (0 == (MODBUS_USART->CR1 & USART_CR1_RXNEIE_RXFNEIE))
+    {
+        modbus_usart_ISR &= USART_ISR_TC | USART_ISR_TXE_TXFNF;
+    }
 
     // ======= TIMEOUT (1.5T Modbus) =======
-    if (modbus_usart_ISR & USART_ISR_RTOF)
+    if ((NULL != rx_msg) && (modbus_usart_ISR & USART_ISR_RTOF))
     {
         MODBUS_TIMER->EGR |= TIM_EGR_UG;
         MODBUS_TIMER->CR1 |= TIM_CR1_CEN;
@@ -134,7 +178,7 @@ void MODBUS_USART_IRQHandler(void)
     }
 
     // ======= RECEIVER ERROR DETECTION =======
-    if (modbus_usart_ISR & (USART_ISR_FE | USART_ISR_NE | USART_ISR_PE | USART_ISR_ORE))
+    if ((NULL != rx_msg) && (modbus_usart_ISR & (USART_ISR_FE | USART_ISR_NE | USART_ISR_PE | USART_ISR_ORE)))
     {
         if (modbus_usart_ISR & USART_ISR_FE)
         {
@@ -161,7 +205,7 @@ void MODBUS_USART_IRQHandler(void)
     }
 
     // ======= DATA RECEIVED INTERRUPT =======
-    if (modbus_usart_ISR & USART_ISR_RXNE_RXFNE)
+    if ((NULL != rx_msg) && (modbus_usart_ISR & USART_ISR_RXNE_RXFNE))
     {
         MODBUS_TIMER->CR1 &= ~TIM_CR1_CEN;
         if ((!modbus_RTU_store_byte(rx_msg, MODBUS_USART->RDR) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG)) && (NULL != frame_error_cb))
@@ -190,12 +234,16 @@ void MODBUS_TIMER_IRQHandler(void)
 {
     if (MODBUS_TIMER->SR & TIM_SR_UIF)
     {
+        MODBUS_TIMER->SR &= ~TIM_SR_UIF;
+        if (modbus_tx_recovery())
+        {
+            return;
+        }
         if (NULL != t_3_5_char_break_cb)
         {
             t_3_5_char_break_cb();
         }
         FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
-        MODBUS_TIMER->SR &= ~TIM_SR_UIF;
     }
 }
 
@@ -217,9 +265,10 @@ static void USART_module_config(uint32_t Baud, parity_t parity)
 {
     RCC->MODBUS_USART_CLK |= MODBUS_USART_CLK_EN;
     MODBUS_USART->CR1 &= ~USART_CR1_UE;
-    MODBUS_USART->CR1 &= ~(USART_CR1_TCIE | USART_CR1_TXEIE_TXFNFIE | USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE);
+    MODBUS_USART->CR1 &= ~(USART_CR1_OVER8 | USART_CR1_FIFOEN);
+    MODBUS_USART->CR1 &= ~(USART_CR1_TCIE | USART_CR1_TXEIE_TXFNFIE | USART_CR1_RXNEIE_RXFNEIE | USART_CR1_PEIE | USART_CR1_RTOIE);
     MODBUS_USART->CR2 &= ~USART_CR2_STOP;
-    MODBUS_USART->CR1 |= (USART_CR1_RE | USART_CR1_TE | USART_CR1_RTOIE);
+    MODBUS_USART->CR1 |= (USART_CR1_RE | USART_CR1_TE);
     if (NONE == parity)
     {
         MODBUS_USART->CR1 &= ~(USART_CR1_PCE | USART_CR1_PS | USART_CR1_M0);
@@ -238,7 +287,8 @@ static void USART_module_config(uint32_t Baud, parity_t parity)
     MODBUS_USART->CR3 |= USART_CR3_OVRDIS;
     modbus_DE_config();
     modbus_tx_config();
-    MODBUS_USART->BRR = MODBUS_USART_CLK_FREQ / Baud;
+    MODBUS_USART->PRESC = 0;
+    MODBUS_USART->BRR = get_USART_divisor(Baud);
     MODBUS_USART->RTOR = get_RTOR_value(Baud);
     MODBUS_USART->CR1 |= USART_CR1_UE;
 }

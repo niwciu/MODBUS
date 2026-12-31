@@ -31,7 +31,9 @@ extern "C"
 
     bool master_baud_rate_is_correct(baud_t baud);
     bool slave_baud_rate_is_correct(baud_t baud);
+    bool master_subscribe_before_init(void);
     bool master_modbus_tx_failed(void);
+    bool slave_subscribe_before_init(void);
     bool slave_modbus_tx_failed(void);
     modbus_ret_t modbus_RTU_send(volatile modbus_buf_t *buf, volatile modbus_buf_size_t *msg_len, modbus_device_ID_t slave_ID);
     modbus_ret_t modbus_RTU_recv(volatile const modbus_buf_t *buf, modbus_buf_size_t msg_len, modbus_device_ID_t slave_ID);

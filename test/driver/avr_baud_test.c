@@ -17,8 +17,9 @@ int main(void)
     assert(get_avr_baud_config(16000000, 2000000, 115200, &config));
     assert(config.double_speed && (16 == config.ubrr));
     assert(get_avr_baud_config(16000000, 2000000, 1200, &config));
-    assert(get_avr_baud_config(16000000, 2000000, 2000000, &config));
-    assert(config.double_speed && (0 == config.ubrr));
+    assert(!get_avr_baud_config(16000000, 2000000, 2000000, &config));
+    assert(MODBUS_INIT_INVALID_ARG_ERR == modbus_master_init(RTU, 2000000, NONE));
+    assert(MODBUS_INIT_INVALID_ARG_ERR == modbus_slave_init(RTU, 2000000, NONE, 1));
     assert(!get_avr_baud_config(16000000, 2000000, 0, &config));
     assert(!get_avr_baud_config(16000000, 2000000, UINT32_MAX, &config));
     assert(!get_avr_baud_config(16000000, 2000000, 600, &config));

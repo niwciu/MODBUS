@@ -15,7 +15,8 @@ typedef struct
 
 static inline bool get_avr_baud_config(uint32_t clock, uint32_t timer_freq, uint32_t baud, avr_baud_config_t *config)
 {
-    if ((0 == baud) || (baud > clock / 8U) || ((baud <= 19200U) && (22UL * timer_freq / baud > UINT16_MAX)))
+    // Reserve at least 11 * 8 * 17 CPU cycles per character for RX and the manager.
+    if ((0 == baud) || (baud > 115200UL) || (baud > clock / 8U) || ((baud <= 19200U) && (22UL * timer_freq / baud > UINT16_MAX)))
     {
         return false;
     }
@@ -27,7 +28,7 @@ static inline bool get_avr_baud_config(uint32_t clock, uint32_t timer_freq, uint
     {
         divisor = (clock / 16U + baud / 2U) / baud;
     }
-    if ((0 == divisor) || (divisor > 4096U))
+    if ((divisor > 4096U) || (divisor * (double_speed ? 8UL : 16UL) < 136UL))
     {
         return false;
     }

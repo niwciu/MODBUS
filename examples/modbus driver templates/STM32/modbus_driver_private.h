@@ -8,6 +8,8 @@
 #include <modbus_driver_config.h>
 
 // The two ports in a bridge have independent callbacks and transmit state.
+#define modbus_restore_rx MODBUS_PORT(modbus_restore_rx)
+#define modbus_tx_recovery MODBUS_PORT(modbus_tx_recovery)
 #define modbus_tx_init MODBUS_PORT(modbus_tx_init)
 #define modbus_tx_config MODBUS_PORT(modbus_tx_config)
 #define modbus_tx_empty MODBUS_PORT(modbus_tx_empty)
@@ -18,7 +20,9 @@
 #define modbus_DE_reset MODBUS_PORT(modbus_DE_reset)
 #define modbus_tx_start MODBUS_PORT(modbus_tx_start)
 
-void modbus_tx_init(void);
+void modbus_restore_rx(void);
+bool modbus_tx_recovery(void);
+void modbus_tx_init(baud_t baud);
 void modbus_tx_config(void);
 void modbus_tx_empty(void);
 void modbus_tx_complete(void);

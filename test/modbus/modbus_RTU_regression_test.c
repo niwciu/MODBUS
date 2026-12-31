@@ -53,6 +53,16 @@ static unsigned int sent_events;
 extern bool master_subscribed_at_init;
 extern bool slave_subscribed_at_init;
 
+bool master_subscribe_before_init(void)
+{
+    return true;
+}
+
+bool slave_subscribe_before_init(void)
+{
+    return true;
+}
+
 bool master_modbus_tx_failed(void)
 {
     return master_tx_error;

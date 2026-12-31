@@ -70,7 +70,7 @@ static bool modbus_master_resp_is_correct(const modbus_msg_t *msg);
 static modbus_master_error_report_t get_master_error_report(modbus_master_resp_read_error_t error);
 static void register_msg_req_resp_data_buffers(modbus_mode_t mode);
 static void push_all_available_msg_buffer_to_free_queue(void);
-static void init_master_RTU_driver(baud_t baud_rate, parity_t parity);
+static void init_master_RTU_driver(baud_t baud_rate, parity_t parity, bool subscribe_first);
 static void init_master_internall_data(void);
 static modbus_master_req_ret_t generate_request(req_input_param_struct_t *req_param);
 static modbus_ret_t generate_request_PDU_data(modbus_msg_t *msg_buf, req_input_param_struct_t *req_param);
@@ -101,6 +101,11 @@ static void modbus_master_msg_process_end(void);
 MODBUS_DRIVER_WEAK bool master_baud_rate_is_correct(baud_t baud)
 {
     return baud_rate_is_correct(baud);
+}
+
+MODBUS_DRIVER_WEAK bool master_subscribe_before_init(void)
+{
+    return false;
 }
 
 MODBUS_DRIVER_WEAK bool master_modbus_tx_failed(void)
@@ -345,7 +350,7 @@ e_modbus_init_t modbus_master_init(modbus_mode_t mode, baud_t baud_rate, parity_
     modbus_queue_init(tx_rx_q);
     push_all_available_msg_buffer_to_free_queue();
     init_master_internall_data();
-    init_master_RTU_driver(baud_rate, parity);
+    init_master_RTU_driver(baud_rate, parity, master_subscribe_before_init());
     return MODBUS_INIT_OK;
 }
 
@@ -477,13 +482,20 @@ static void push_all_available_msg_buffer_to_free_queue(void)
     }
 }
 
-static void init_master_RTU_driver(baud_t baud_rate, parity_t parity)
+static void init_master_RTU_driver(baud_t baud_rate, parity_t parity, bool subscribe_first)
 {
+    if (!subscribe_first)
+    {
+        master_RTU_driver->init(baud_rate, parity);
+    }
     master_RTU_driver->subscribe_msg_tx_done_cb(modbus_master_req_sended_callback);
     master_RTU_driver->subscribe_t_1_5_char_expired_cb(modbus_master_T_1_5_char_expired_callback);
     master_RTU_driver->subscribe_t_3_5_char_expired_cb(modbus_master_T_3_5_char_expired_callback);
     master_RTU_driver->subscribe_modbus_frame_error_cb(modbus_master_frame_error_callback);
-    master_RTU_driver->init(baud_rate, parity);
+    if (subscribe_first)
+    {
+        master_RTU_driver->init(baud_rate, parity);
+    }
 }
 
 static void init_master_internall_data(void)

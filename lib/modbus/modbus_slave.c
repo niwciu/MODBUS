@@ -50,6 +50,7 @@ static void handle_modbus_slave_transmitting_resp_state(void);
 static void handle_modbus_slave_default_state(void);
 static bool validate_init_arguments(modbus_mode_t mode, baud_t baud_rate, parity_t parity, modbus_device_ID_t slave_ID);
 static e_modbus_init_t handle_modbus_slave_init(modbus_mode_t mode, baud_t baud_rate, parity_t parity, modbus_device_ID_t slave_ID);
+static void init_slave_RTU_driver(baud_t baud_rate, parity_t parity, bool subscribe_first);
 static bool slave_ID_is_correct(modbus_device_ID_t slave_ID);
 static void init_modbus_data_buffers_and_queues(modbus_mode_t mode);
 static void register_msg_req_resp_data_buffers(modbus_mode_t mode);
@@ -66,6 +67,11 @@ static void notify_resp_msg_send_event(void);
 MODBUS_DRIVER_WEAK bool slave_baud_rate_is_correct(baud_t baud)
 {
     return baud_rate_is_correct(baud);
+}
+
+MODBUS_DRIVER_WEAK bool slave_subscribe_before_init(void)
+{
+    return false;
 }
 
 MODBUS_DRIVER_WEAK bool slave_modbus_tx_failed(void)
@@ -334,13 +340,25 @@ static e_modbus_init_t handle_modbus_slave_init(modbus_mode_t mode, baud_t baud_
     slave_RTU_driver = driver;
     init_modbus_data_buffers_and_queues(mode);
     init_modbus_slave_internall_data(slave_ID);
+    init_slave_RTU_driver(baud_rate, parity, slave_subscribe_before_init());
+    slave_RTU_driver->enable_rcev(&slave_msg_ptr->req);
+    return MODBUS_INIT_OK;
+}
+
+static void init_slave_RTU_driver(baud_t baud_rate, parity_t parity, bool subscribe_first)
+{
+    if (!subscribe_first)
+    {
+        slave_RTU_driver->init(baud_rate, parity);
+    }
     slave_RTU_driver->subscribe_msg_tx_done_cb(modbus_resp_send_callback);
     slave_RTU_driver->subscribe_t_1_5_char_expired_cb(modbus_T_1_5_char_expired_callback);
     slave_RTU_driver->subscribe_t_3_5_char_expired_cb(modbus_T_3_5_char_expired_callback);
     slave_RTU_driver->subscribe_modbus_frame_error_cb(modbus_frame_error_callback);
-    slave_RTU_driver->init(baud_rate, parity);
-    slave_RTU_driver->enable_rcev(&slave_msg_ptr->req);
-    return MODBUS_INIT_OK;
+    if (subscribe_first)
+    {
+        slave_RTU_driver->init(baud_rate, parity);
+    }
 }
 
 /**

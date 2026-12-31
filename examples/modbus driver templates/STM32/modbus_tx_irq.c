@@ -12,8 +12,14 @@ typedef struct
 
 static volatile tx_buf_t tx_buf;
 
-void modbus_tx_init(void)
+bool modbus_tx_recovery(void)
 {
+    return false;
+}
+
+void modbus_tx_init(baud_t baud)
+{
+    (void)baud;
 }
 
 void modbus_tx_config(void)
