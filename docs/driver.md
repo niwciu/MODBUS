@@ -23,7 +23,7 @@ On TEIF the STM32 port stops DMA and allows 23 bit periods for TDR and the shift
 
 After TEIF the master starts a `MODBUS_MASTER_RESP_TIME_OUT_MS` budget when the manager first observes the wait for silence. Expiry reports `MODBUS_MASTER_RESP_TIMEOUT_ERR` for the current request. Queued requests stay blocked until the full quiet interval elapses. The slave waits indefinitely for a free bus and emits no TX success event. Its current interface has no TX error callback. Both ports discard echo during recovery. STM32 derives RTOR and the remaining interval from the actual BRR divisor.
 
-If silence after TEIF completes before the last tick, a delayed manager still permits a retry. The driver checks BUSY and RXNE before retrying. Renewed activity requires another full quiet interval without consuming an unsent attempt.
+If silence after TEIF completes before the last tick, a delayed manager still permits a retry. The driver checks BUSY and RXNE before retrying. Renewed activity requires another full quiet interval without consuming an unsent attempt. The STM32 driver remembers a byte even after the USART interrupt has read RDR and cleared RXNE. If the receiver timeout has already started the frame timer, the driver still waits a full 3.5T from the retry check.
 
 For custom DMA override the weak `master_modbus_tx_failed()` or `slave_modbus_tx_failed()` in an object referenced by initialization. Keep the error latched until the next `send` or `init`. The private `master_baud_rate_is_correct()` and `slave_baud_rate_is_correct()` allow port-specific rate checks. Supplied ports use GCC or Clang weak symbols.
 

@@ -29,6 +29,8 @@ W callbacku mastera możesz dodać żądanie do kolejki. Rekurencyjne wywołanie
 
 ## Slave
 
+Wywołuj `check_modbus_request()` z jednej pętli lub jednego zadania. Rekurencyjne wywołanie z callbacku slave od razu wraca. Każde żądanie wywołuje jedno powiadomienie. Zabezpieczenie nie synchronizuje wątków.
+
 Funkcje `register_app_data_to_modbus_slave_*_table` przyjmują adres oraz wskaźnik do trwałej zmiennej. Użyj `modbus_coil_disin_t` dla coils i din, a `modbus_reg_t` dla inreg i hreg. Zabezpiecz dostęp współbieżny z przerwań. Rejestruj każdą pozycję osobno.
 
 ## Mapa adresów

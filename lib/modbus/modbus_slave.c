@@ -204,6 +204,12 @@ e_modbus_init_t modbus_slave_init(modbus_mode_t mode, baud_t baud_rate, parity_t
  */
 void check_modbus_request(void)
 {
+    static bool manager_active;
+    if (manager_active)
+    {
+        return;
+    }
+    manager_active = true;
     switch (slave_manager_state_machine)
     {
     case MODBUS_SLAVE_IDLE:
@@ -219,6 +225,7 @@ void check_modbus_request(void)
         handle_modbus_slave_default_state();
         break;
     }
+    manager_active = false;
 }
 
 /**

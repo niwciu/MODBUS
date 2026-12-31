@@ -19,6 +19,7 @@ static driver_subscr_cb_t frame_error_cb = NULL;
 
 static volatile driver_timer_status_t FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 
+static volatile bool rx_activity;
 static modbus_req_resp_t *volatile rx_msg = NULL;
 
 static void usart_init(baud_t baud, parity_t parity);
@@ -138,8 +139,14 @@ static void msg_frame_error_callback_subscribe(driver_subscr_cb_t callback)
     frame_error_cb = callback;
 }
 
+bool modbus_rx_active(void)
+{
+    return (MODBUS_USART->ISR & (USART_ISR_BUSY | USART_ISR_RXNE_RXFNE)) || rx_activity;
+}
+
 void modbus_restore_rx(void)
 {
+    rx_activity = false;
     MODBUS_USART->CR1 |= USART_CR1_RE;
     if (NULL != rx_msg)
     {
@@ -162,6 +169,12 @@ void MODBUS_USART_IRQHandler(void)
     if (0 == (MODBUS_USART->CR1 & USART_CR1_RXNEIE_RXFNEIE))
     {
         modbus_usart_ISR &= USART_ISR_TC | USART_ISR_TXE_TXFNF;
+    }
+
+    // Reading RDR clears RXNE before the manager can check the bus.
+    if (modbus_usart_ISR & (USART_ISR_RXNE_RXFNE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE | USART_ISR_ORE))
+    {
+        rx_activity = true;
     }
 
     // ======= TIMEOUT (1.5T Modbus) =======

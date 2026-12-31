@@ -36,6 +36,8 @@ A master callback may enqueue a request. A recursive call to `update_modbus_mast
 
 ## Slave
 
+Run `check_modbus_request()` from one loop or task. A recursive call from a slave callback returns immediately. Each request triggers a single notification. The guard does not synchronize threads.
+
 Call `modbus_slave_init(RTU, baud, parity, slave_ID)`. Register persistent
 storage for each address, then poll `check_modbus_request()` in the loop.
 

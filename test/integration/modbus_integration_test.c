@@ -19,6 +19,9 @@ bool master_tx_active(void);
 bool slave_tx_active(void);
 void master_timer_EVENT(void);
 void master_busy_EVENT(void);
+void master_receive_byte(modbus_buf_t data);
+void master_check_gap(void);
+void master_set_rxne(void);
 void master_set_busy(bool busy);
 void slave_receive_byte(modbus_buf_t data);
 void slave_timer_EVENT(void);
@@ -53,6 +56,7 @@ TEST_SETUP(Modbus_integration_test)
 TEST_TEAR_DOWN(Modbus_integration_test)
 {
     register_app_data_to_modbus_slave_hreg_table(0, NULL);
+    register_slave_req_recived_event_cb(NULL);
     register_slave_resp_send_event_cb(NULL);
     mock_hreg_callback = NULL;
 }
@@ -218,6 +222,30 @@ TEST(Modbus_integration_test, GivenFrameAfterDeadlineThenMasterReportsTimeout)
     check_deadline(MODBUS_MASTER_RESP_TIME_OUT_MS + 1, false);
 }
 
+static void request_received(void)
+{
+    read_events++;
+    if (1 == read_events)
+    {
+        check_modbus_request();
+    }
+}
+
+TEST(Modbus_integration_test, GivenRecursiveSlaveManagerThenEachRequestIsHandledOnce)
+{
+    register_slave_req_recived_event_cb(request_received);
+    for (unsigned int i = 1; i <= 2; i++)
+    {
+        start_read();
+        send_req();
+        TEST_ASSERT_EQUAL(i, read_events);
+        receive_resp(7, false);
+        TEST_ASSERT_EQUAL(i, sent_events);
+        TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+        mock_master_holding_reg[0] = 0;
+    }
+}
+
 static void read_callback(void)
 {
     read_events++;
@@ -280,6 +308,54 @@ TEST(Modbus_integration_test, GivenDeadlineBeforeGapWhenManagerRunsLateThenMaste
     update_modbus_master_manager();
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
     TEST_ASSERT_FALSE(master_tx_active());
+}
+
+static void check_rx_before_retry(bool receiver_timeout)
+{
+    wait_for_retry();
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    update_modbus_master_timout_timer();
+    for (int i = 0; i < 3; i++)
+    {
+        if (receiver_timeout)
+        {
+            master_receive_frame(req, 2);
+        }
+        else
+        {
+            master_receive_byte(0x55);
+        }
+        update_modbus_master_manager();
+        TEST_ASSERT_FALSE(master_tx_active());
+        master_check_gap();
+        master_set_rxne();
+        master_timer_EVENT();
+        master_set_busy(false);
+        update_modbus_master_manager();
+        TEST_ASSERT_FALSE(master_tx_active());
+        master_timer_EVENT();
+    }
+    master_set_rxne();
+    update_modbus_master_manager();
+    TEST_ASSERT_FALSE(master_tx_active());
+    master_check_gap();
+    master_set_busy(false);
+    master_timer_EVENT();
+    update_modbus_master_manager();
+    send_req();
+    receive_resp(7, false);
+    TEST_ASSERT_EQUAL(hreg, mock_master_holding_reg[0]);
+}
+
+TEST(Modbus_integration_test, GivenReceivedByteBeforeRetryThenWaitForFullSilence)
+{
+    check_rx_before_retry(false);
+}
+
+TEST(Modbus_integration_test, GivenReceiverTimeoutBeforeRetryThenWaitForFullSilence)
+{
+    check_rx_before_retry(true);
 }
 
 TEST(Modbus_integration_test, GivenBusyAgainBeforeRetryThenWaitForAnotherGapWithoutLosingRequest)

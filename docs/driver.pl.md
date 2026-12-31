@@ -18,7 +18,7 @@ Po TEIF STM32 zatrzymuje DMA i czeka 23 czasy bitu na opróżnienie TDR i rejest
 
 Jeśli po TEIF master czeka na ciszę, pierwsze wykrycie tego stanu przez managera rozpoczyna odliczanie `MODBUS_MASTER_RESP_TIME_OUT_MS`. Po upływie limitu master zgłasza `MODBUS_MASTER_RESP_TIMEOUT_ERR` dla bieżącego żądania. Pozostałe żądania czekają w kolejce aż do pełnej ciszy. Slave czeka bez limitu na wolną magistralę i nie zgłasza sukcesu TX. Obecny interfejs slave nie ma callbacku błędu transmisji. Obie role ignorują echo podczas przerwy. STM32 oblicza RTOR i pozostały czas z rzeczywistego dzielnika BRR.
 
-Jeżeli pełna cisza po TEIF zakończy się przed ostatnim tickiem, późniejsze wywołanie managera nadal pozwala ponowić żądanie. Przed ponowieniem sterownik sprawdza BUSY i RXNE. Powrót aktywności wymaga kolejnej pełnej ciszy i nie zużywa niewysłanej próby.
+Jeżeli pełna cisza po TEIF zakończy się przed ostatnim tickiem, późniejsze wywołanie managera nadal pozwala ponowić żądanie. Przed ponowieniem sterownik sprawdza BUSY i RXNE. Powrót aktywności wymaga kolejnej pełnej ciszy i nie zużywa niewysłanej próby. Sterownik STM32 pamięta odbiór bajtu również po odczycie RDR i skasowaniu RXNE przez przerwanie USART. Nawet gdy RTOF uruchomił już timer ramki, sterownik odmierza pełne 3,5T od sprawdzenia magistrali przed ponowieniem.
 
 Przy własnym DMA nadpisz słabą funkcję `master_modbus_tx_failed()` lub `slave_modbus_tx_failed()` w obiekcie pobieranym przez inicjalizację. Utrzymaj informację o błędzie do następnego `send` lub `init`. Prywatne funkcje `master_baud_rate_is_correct()` i `slave_baud_rate_is_correct()` pozwalają portowi sprawdzić prędkość. Dostarczone porty wymagają obsługi symboli weak przez GCC lub Clang.
 

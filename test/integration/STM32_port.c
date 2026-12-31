@@ -84,6 +84,18 @@ void MODBUS_PORT(send_frame)(modbus_buf_t *data, unsigned int len)
 }
 
 #ifndef TEST_IRQ
+void MODBUS_PORT(check_gap)(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(4010, timer.ARR);
+    TEST_ASSERT_TRUE(timer.CR1 & TIM_CR1_CEN);
+    TEST_ASSERT_FALSE(usart.CR1 & USART_CR1_RXNEIE_RXFNEIE);
+}
+
+void MODBUS_PORT(set_rxne)(void)
+{
+    usart.ISR = USART_ISR_RXNE_RXFNE;
+}
+
 void MODBUS_PORT(set_busy)(bool busy)
 {
     usart.ISR = busy ? USART_ISR_BUSY : 0;
