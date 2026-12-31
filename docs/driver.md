@@ -17,9 +17,13 @@ By default a driver can clear callbacks in `init`. The library subscribes once a
 
 On G474 enable both DMA1 and DMAMUX1 clocks in RCC. After DMA TC wait for USART TC. Release software DE before the success callback. The USART controls hardware DE. TEIF takes priority over TCIF and aborts the attempt without confirming delivery. The master applies the frame error retry limit. The slave resumes reception without a response sent event.
 
+Every driver, including legacy ports, must suppress local echo throughout TX until the final stop bit. For FC06 the echo matches the response. ATmega328P clears RXEN0 and RXCIE0 before asserting DE and restores reception in the TXC interrupt. Preserve the first byte after TXC even if the main loop has not run yet.
+
 On TEIF the STM32 port stops DMA and allows 23 bit periods for TDR and the shift register to drain. If TC is still clear it cycles UE, including when no byte was sent. After DE release it waits a full 3.5T (1750 µs above 19200 baud). It discards echo and restarts the gap on RXNE or BUSY. Only then does it report failure to the library.
 
 After TEIF the master starts a `MODBUS_MASTER_RESP_TIME_OUT_MS` budget when the manager first observes the wait for silence. Expiry reports `MODBUS_MASTER_RESP_TIMEOUT_ERR` for the current request. Queued requests stay blocked until the full quiet interval elapses. The slave waits indefinitely for a free bus and emits no TX success event. Its current interface has no TX error callback. Both ports discard echo during recovery. STM32 derives RTOR and the remaining interval from the actual BRR divisor.
+
+If silence after TEIF completes before the last tick, a delayed manager still permits a retry. The driver checks BUSY and RXNE before retrying. Renewed activity requires another full quiet interval without consuming an unsent attempt.
 
 For custom DMA override the weak `master_modbus_tx_failed()` or `slave_modbus_tx_failed()` in an object referenced by initialization. Keep the error latched until the next `send` or `init`. The private `master_baud_rate_is_correct()` and `slave_baud_rate_is_correct()` allow port-specific rate checks. Supplied ports use GCC or Clang weak symbols.
 

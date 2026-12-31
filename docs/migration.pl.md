@@ -20,7 +20,7 @@
 
 Odrzucone init zachowuje aktywną konfigurację. Sprawdź długości przed zapisem oraz funkcję, liczbę bajtów i echo w odpowiedzi. Raporty FC05/06 mają ilość 1. Timeout zmienił się z 20 na 1000 ms i obejmuje całą odpowiedź z ciszą RTU. Wywołuj `update_modbus_master_timout_timer()` co 1 ms. Oba porty mostka mają ID 1 na osobnych magistralach. Oba mostki używają SysTick. Sprawdź TIM7_LPTIM2_IRQHandler na G070RB.
 
-Slave AVR korzysta z lokalnego `Core/Inc/modbus_config.h` z 22 cewkami i 20 pozycjami każdej pozostałej tabeli. Raport podaje 1389 B statycznie / 659 B wolnych dla slave oraz 1673 B statycznie / 375 B wolnych dla mastera. Zmierz głębokość stosu z przerwaniami.
+Slave AVR korzysta z lokalnego `Core/Inc/modbus_config.h` z 22 cewkami i 20 pozycjami każdej pozostałej tabeli. Raport podaje 1389 B statycznie / 659 B wolnych dla slave oraz 1674 B statycznie / 374 B wolnych dla mastera. Zmierz głębokość stosu z przerwaniami.
 
 W kolejnym etapie wykonaj [testy na stanowisku](testing.md), zmierz odstępy RX, DE i DMA, potwierdź zegary, piny i zachowanie mostka po przerwaniu łączności.
 

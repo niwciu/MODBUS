@@ -32,7 +32,7 @@
 
 Rejected initialization preserves the running configuration. Validate lengths before writes and check response function, byte count and echoed values. FC05/06 error reports use quantity 1. The timeout changed from 20 to 1000 ms and covers the whole response and RTU silence. Call `update_modbus_master_timout_timer()` every millisecond. Both bridge ports use ID 1 on independent buses. Both bridges enable SysTick. Check TIM7_LPTIM2_IRQHandler on G070RB.
 
-AVR slave overrides `Core/Inc/modbus_config.h` with 22 coils and 20 entries per remaining table. The build report gives 1389 B static / 659 B free for slave and 1673 B static / 375 B free for master. Measure stack depth including interrupts.
+AVR slave overrides `Core/Inc/modbus_config.h` with 22 coils and 20 entries per remaining table. The build report gives 1389 B static / 659 B free for slave and 1674 B static / 374 B free for master. Measure stack depth including interrupts.
 
 For future hardware validation run [the bench checklist](testing.md), measure RX gaps, DE and DMA, confirm clocks and pins and exercise the bridge after disconnects.
 

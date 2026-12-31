@@ -25,6 +25,8 @@ Potwierdzenie zapisu odbierz przez `modbus_master_coil_write` lub `modbus_master
 
 Od potwierdzenia TX (USART TC) licz 1000 wywołań `update_modbus_master_timout_timer()` co 1 ms przy ustawieniu domyślnym. Zakończenie 3,5T musi poprzedzić ostatni tick. Jeśli oba przerwania oczekują jednocześnie, rozstrzyga kolejność obsługi. Ostatni tick obsłużony pierwszy oznacza timeout. Późniejsze wywołanie managera nie przesuwa terminu. Dokładność zależy od fazy i regularności zegara.
 
+W callbacku mastera możesz dodać żądanie do kolejki. Rekurencyjne wywołanie `update_modbus_master_manager()` wraca bez ponownej obsługi ramki. Uruchamiaj manager z jednej pętli lub jednego zadania. Zabezpieczenie przed rekurencją nie synchronizuje wątków.
+
 ## Slave
 
 Funkcje `register_app_data_to_modbus_slave_*_table` przyjmują adres oraz wskaźnik do trwałej zmiennej. Użyj `modbus_coil_disin_t` dla coils i din, a `modbus_reg_t` dla inreg i hreg. Zabezpiecz dostęp współbieżny z przerwań. Rejestruj każdą pozycję osobno.
