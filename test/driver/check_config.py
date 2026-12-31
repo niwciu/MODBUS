@@ -63,6 +63,13 @@ def check_avr_export(tmp):
     port = tmp / "avr"
     out = tmp / "avr-build"
     command("cmake", f"-DPORT={TEMPLATES}/ATmega328P/master", f"-DDEST={port}", "-P", TEMPLATES / "copy_port.cmake")
+    with (port / "modbus_avr_baud.h").open("a") as file:
+        file.write("\n// Local baud settings\n")
+    second = tmp / "avr-second"
+    command("cmake", f"-DPORT={port}", f"-DDEST={second}", "-P", TEMPLATES / "copy_port.cmake")
+    if (second / "modbus_avr_baud.h").read_bytes() != (port / "modbus_avr_baud.h").read_bytes():
+        raise RuntimeError("Local AVR header overwritten")
+    port = second
     command("cmake", "-S", project, "-B", out, "-G", "Ninja", f"-DMODBUS_MASTER_DRIVER_DIR={port}", "-DCMAKE_BUILD_TYPE=Debug")
     command("cmake", "--build", out)
     check_image(out, {"MASTER": port}, {"MASTER": "IRQ_SW"}, True)
@@ -87,12 +94,40 @@ def check_export(tmp):
     (port / "irq.c").write_text('#include "modbus_driver_private.h"\nvoid handle_usart_interrupt(void);\n' + setup + 'void MODBUS_USART_IRQHandler(void) { handle_usart_interrupt(); }\n')
     with (port / "driver.cmake").open("a") as file:
         file.write('\nlist(APPEND DRIVER_CORE "${CMAKE_CURRENT_LIST_DIR}/irq.c")\n')
+    second = tmp / "second"
+    command("cmake", f"-DPORT={port}", f"-DDEST={second}", "-P", TEMPLATES / "copy_port.cmake")
+    for file in port.iterdir():
+        if file.read_bytes() != (second / file.name).read_bytes():
+            raise RuntimeError(f"Re-export changed {file}")
+    port = second
     out = tmp / "restricted-build"
     flag = f"-DMODBUS_MASTER_DRIVER_DIR={port}"
     reject(project, flag, "-DMODBUS_MASTER_TX_MODE=IRQ", error="unsupported pair")
     command("cmake", "-S", project, "-B", out, "-G", "Ninja", flag, "-DCMAKE_BUILD_TYPE=Debug")
     command("cmake", "--build", out)
     check_image(out, {"MASTER": port}, {"MASTER": "DMA_HW"}, False)
+
+
+def add_private_hal(port, role, other):
+    hal = port / "hal"
+    hal.mkdir()
+    (hal / "board.h").write_text(f"void {role}_clock(void);\n")
+    (hal / "board.c").write_text(f"void {role}_clock(void) {{}}\n")
+    with (port / "driver.cmake").open("a") as file:
+        file.write(f"""
+add_library({role}_hal STATIC "${{CMAKE_CURRENT_LIST_DIR}}/hal/board.c")
+target_include_directories({role}_hal PUBLIC "${{CMAKE_CURRENT_LIST_DIR}}/hal")
+target_compile_definitions({role}_hal PUBLIC {role}_HAL)
+target_compile_options({role}_hal PUBLIC -D{role}_OPT)
+set(DRIVER_LIBRARIES {role}_hal)
+""")
+    core = port / "modbus_driver_interface.c"
+    guard = f"""#include <board.h>
+#if defined({other}_HAL) || defined({other}_OPT) || !defined({role}_HAL) || !defined({role}_OPT)
+#error Private HAL options leaked or missing
+#endif
+"""
+    core.write_text(guard + core.read_text().replace("    USART_GPIO_init();", f"    {role}_clock();\n    USART_GPIO_init();"))
 
 
 def external(tmp):
@@ -108,6 +143,8 @@ def external(tmp):
         raise RuntimeError("Existing port overwritten")
     shutil.copytree(board / "Drivers/CMSIS", project / "Drivers/CMSIS")
     command(*[arg.replace("SLAVE", "MASTER").replace("modbus_slave", "modbus_master") for arg in copy])
+    add_private_hal(port, "slave", "master")
+    add_private_hal(project / "Drivers/modbus_master", "master", "slave")
     snippet = (ROOT / "snippets/link.inc").read_text()
     cmake_file = project / "CMakeLists.txt"
     toolchain = f"-DCMAKE_TOOLCHAIN_FILE={EXAMPLES}/config/STM32/Toolchain-arm-gcc.cmake"
@@ -134,6 +171,8 @@ def external(tmp):
             active = role in (r, "BRIDGE")
             if (f" T get_{r.lower()}_RTU_driver_interface" in symbols) != active:
                 raise RuntimeError(f"Wrong external application role: {role}")
+            if (f" T {r.lower()}_clock" in symbols) != active:
+                raise RuntimeError(f"Wrong HAL linked for {role}")
             tx = "DMA" if r == "MASTER" else "IRQ"
             if active and (f"MODBUS_{r}_TX_MODE = {tx}" not in status or f"MODBUS_{r}_DE_MODE = HW" not in status):
                 raise RuntimeError(status)
