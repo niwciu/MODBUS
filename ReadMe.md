@@ -1,99 +1,66 @@
-# Modbus RTU library for embedded C
+![MODBUS embedded C library for Master, Slave and Bridge](docs/assets/modbus_banner.png)
 
-> **Release blocked.** Read the [review findings and migration guide](docs/migration.md) before integrating this development snapshot.
-![GitHub License](https://img.shields.io/github/license/niwciu/MODBUS)  
-![GitHub top language](https://img.shields.io/github/languages/top/niwciu/MODBUS)
-![GitHub Release](https://img.shields.io/github/v/release/niwciu/MODBUS)  
+# 🧩 MODBUS
 
+**MODBUS** is a portable C library for embedded systems. Use Modbus RTU to read a sensor, expose registers to a controller or connect two RS-485 buses on one MCU.
 
-# Features
-- Contains Modbus RTU Master and Slave implementation
-- Support the following functions:
-  - Read Coils (0x01)
-  - Read Discrete Inputs (0x02)
-  - Read Holding Registers (0x03)
-  - Read Input Registers (0x04)
-  - Write Single Coil (0x05)
-  - Write Single Register (0x06)
-  - Write Multiple Coils (0x0F)
-  - Write Multiple registers (0x10)
-- Possible to run master and slave functionality on one hardware platform
-- Contains examples of:
-  - Modbus Master RTU implementation
-  - Modbus Slave RTU implementation
-  - Modbus Master & Slave implementation on one hardware platform
-- Unity host tests and hardware test projects
+[![License MIT](docs/assets/license.svg)](LICENSE)
+[![Language C](docs/assets/language.svg)](lib/modbus/)
+[![Unreleased](docs/assets/release.svg)](docs/changelog.md)
+[![CI Pipeline](https://github.com/niwciu/MODBUS/actions/workflows/CI_pipeline.yml/badge.svg?branch=develop)](https://github.com/niwciu/MODBUS/actions/workflows/CI_pipeline.yml?query=branch%3Adevelop)
 
-## Start here
+The driver refactor is on **`develop`**. No release has been published. Physical hardware-in-the-loop testing is pending.
 
-[Start](docs/index.md) · [Example](docs/run.md) · [Port](docs/port.md) · [Link](docs/link.md) · [Roles](docs/roles.md) · [API](docs/api.md) · [RTU driver](docs/driver.md) ·
-[Build and test](docs/testing.md) · [Po polsku](docs/index.pl.md)
+## 🚀 Features
 
-## Documentation preview
+- Read coils, discrete inputs, holding registers and input registers (FC01–04).
+- Write single or multiple coils and holding registers (FC05, FC06, FC0F, FC10).
+- Queue master requests and handle CRC failures, exceptions, retries and timeouts.
+- Build only the selected roles and drivers into **`modbus_lib.a`**. The library uses fixed buffers without heap allocation.
 
-From the repository root with Python 3.11 and a POSIX shell run
+## 🔌 Roles and examples
 
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements-docs.txt
-python snippets/check.py --integration
-mkdocs build --strict
-python snippets/check_links.py
-mkdocs serve
-```
+| CMake role | Application | STM32G070RB | STM32G474RE | ATmega328P |
+| --- | --- | --- | --- | --- |
+| `MASTER` | Initiate requests | [Master](examples/STM32G070RB_MODBUS_MASTER/) | [Master](examples/STM32G474RE_MODBUS_MASTER/) | [Master](examples/ATmega328P_MODBUS_MASTER/) |
+| `SLAVE` | Serve local data | [Slave](examples/STM32G070RB_MODBUS_SLAVE/) | [Slave](examples/STM32G474RE_MODBUS_SLAVE/) | [Slave](examples/ATmega328P_MODBUS_SLAVE/) |
+| `BRIDGE` | Run both roles | [Bridge](examples/STM32G070RB_MODBUS_BRIDGE/) | [Bridge](examples/STM32G474RE_MODBUS_BRIDGE/) | — |
 
-Open http://127.0.0.1:8000/ and stop with Ctrl+C.
+STM32 ports support IRQ or DMA transmission and software or hardware driver enable (DE). In a bridge, choose each port independently. Your application decides which data crosses the buses. AVR uses IRQ transmission and software DE.
 
-[Contributing](docs/contributing.md) · [Changelog](docs/changelog.md) ·
-[Release procedure](docs/release.md) · [MIT license](LICENSE) ·
-[Legacy wiki](https://github.com/niwciu/MODBUS/wiki)
+## ⚙️ Quick start
 
-## Building and testing
-
-Run from the repository root. The host suite requires a C compiler, CMake and Ninja.
-For coverage, formatting and static analysis, install the packages in
-`test/__embedded_target_manager/requirements.txt`, clang-format 18 and Cppcheck.
+Run the host tests from the repository root on `develop` with GCC, CMake 3.20+ and Ninja. No board is required.
 
 ```sh
-cmake -S test/modbus -B test/modbus/out -GNinja
-cmake --build test/modbus/out --target run
-cmake --build test/modbus/out --target ccc
-cmake -S test/modbus -B build-sanitized -GNinja -DMODBUS_SANITIZERS=ON
-cmake --build build-sanitized
-ctest --test-dir build-sanitized --output-on-failure
+cmake -S test/modbus -B test/modbus/out -G Ninja
+cmake --build test/modbus/out
+ctest --test-dir test/modbus/out --output-on-failure
 ```
 
-For a separate Make build, run `python3 target_manager.py -c CI.yaml` from
-`test/__embedded_target_manager`. Use `-r` when switching generators. It recreates
-the module's `out` directory.
+**First hardware read.** [Build and flash the STM32G474RE slave](docs/run.md) using the [example commands](snippets/build.inc). Connect an RS-485 adapter at **115200 8N2**. Read one holding register from device **1**, raw address **0** (FC03). Before any writes, expect **2001** (`0x07D1`).
 
-Run `python3 test/driver/check_firmware.py` with GCC, avr-gcc, avr-libc,
-arm-none-eabi-gcc and newlib installed. It exercises
-STM32 receive interrupts and the bridge application on the host, then builds
-Debug and Release firmware and checks interrupt symbols and the AVR SRAM reserve.
-Hardware measurements still require a board and an RS-485 transceiver.
+## 📘 Integration guide
 
-## Integration notes
+Set `MODBUS_ROLE` and the driver directories before calling `add_subdirectory(lib/modbus)`. Link the library once with `target_link_libraries(firmware PRIVATE modbus_lib)`. See the [complete CMake example](snippets/link.inc).
 
-- The library is under `lib/modbus`. Put the application's configuration include
-  directory first when overriding `modbus_config.h`. See the ATmega328P examples.
-- Check `modbus_master_init()` and `modbus_slave_init()` for `MODBUS_INIT_OK`.
-  Rejected initialization leaves the current configuration unchanged. Use
-  `fun_code` in error reports and the driver signatures in `modbus_driver_interface.h`.
-- The default response timeout is 1000 ms. Allow time for the complete response
-  and the RTU silence interval. Keep the master 1 ms tick running.
-- Examples use ID 1, 8N2, 9600 baud on AVR and 115200 baud on STM32.
-  The bridge uses separate upstream and downstream buses. The same ID can be
-  used on both. Assign distinct IRQ handlers when combining driver templates.
-- See [porting](docs/port.md) for standalone driver folders and
-  [integration](docs/link.md) for CMake options. Run `python3 test/driver/check_config.py`
-  for external integration and `python3 test/driver/check_matrix.py` for the complete
-  Debug and Release port matrix.
-- Run `mkdir -p reports/doxygen && (cd doc && doxygen Doxyfile)` with Graphviz
-  installed. Open `reports/doxygen/html/index.html` for the current API.
-  The checked-in HTML and CHM are historical snapshots.
+| Step | English | Polski |
+| --- | --- | --- |
+| 01 | [Run an example](docs/run.md) | [Uruchom przykład](docs/run.pl.md) |
+| 02 | [Port the driver](docs/port.md) | [Przenieś sterownik](docs/port.pl.md) |
+| 03 | [Link your project](docs/link.md) | [Dołącz bibliotekę](docs/link.pl.md) |
+| 04 | [Connect the application](docs/roles.md) | [Połącz aplikację](docs/roles.pl.md) |
 
-***
-![myEmbeddedWayBanerWhiteSmaller](https://github.com/user-attachments/assets/f4825882-e285-4e02-a75c-68fc86ff5716)
-***
+These links follow the checked-out revision. [Preview the bilingual site locally](docs/contributing.md) to see the expanded code snippets.
+
+[API](docs/api.md) · [Driver contract](docs/driver.md) · [Migration](docs/migration.md)
+
+## 🧪 Tests and API reference
+
+The Unity suite covers individual functions and complete RTU transactions with simulated interrupts. See [testing and Doxygen](docs/testing.md) for integration tests, firmware checks and API generation.
+
+## 📄 License
+
+[MIT](LICENSE) · [Contributing](docs/contributing.md) · [Changelog](docs/changelog.md)
+
+Modbus is a trademark of Schneider Electric. This independent project is not affiliated with Schneider Electric.

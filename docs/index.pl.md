@@ -1,6 +1,8 @@
-# Modbus RTU · Od płytki do aplikacji
+# MODBUS · Od płytki do aplikacji
 
-[Wydanie zablokowane](migration.md)
+![MODBUS — biblioteka C dla systemów wbudowanych, Master, Slave i Bridge](assets/modbus_banner.png)
+
+[Zmiany na develop i migracja](migration.md)
 
 Najpierw odczytaj znaną wartość. Wymieniaj po jednej warstwie i po każdej zmianie powtórz odczyt. Masz już zgodny sterownik? Zacznij od kroku 3.
 

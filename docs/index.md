@@ -1,6 +1,8 @@
-# Modbus RTU · From board to application
+# MODBUS · From board to application
 
-[Release blocked](migration.md)
+![MODBUS embedded C library for Master, Slave and Bridge](assets/modbus_banner.png)
+
+[Changes on develop and migration](migration.md)
 
 Read a known value first. Keep the example running while replacing one layer at a time. Already have a compatible driver? Start at step 3.
 
