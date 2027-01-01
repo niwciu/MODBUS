@@ -2,7 +2,7 @@
 
 ![MODBUS embedded C library for Master, Slave and Bridge](assets/modbus_banner.png)
 
-[v0.1.0 candidate](changelog.md) · [Migration](migration.md)
+[v0.1.0 release](changelog.md) · [Migration](migration.md)
 
 Read a known value first. Keep the example running while replacing one layer at a time. Already have a compatible driver? Start at step 3.
 

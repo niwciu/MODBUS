@@ -1,8 +1,8 @@
 # Historia zmian
 
-## v0.1.0 · Kandydat przygotowany 2027-01-01
+## v0.1.0 · Wydano 2027-01-01
 
-Pierwsze planowane wydanie statycznej biblioteki w C dla ról Modbus RTU Master, Slave i Bridge. Sprawdzono kompilację przykładów STM32G070, STM32G474 i ATmega328P. Testy HIL na sprzęcie pozostają do wykonania. Status publikacji podaje [GitHub Releases](https://github.com/niwciu/MODBUS/releases).
+Pierwsze wydanie statycznej biblioteki w C dla ról Modbus RTU Master, Slave i Bridge. Sprawdzono kompilację przykładów STM32G070, STM32G474 i ATmega328P. Testy HIL na sprzęcie pozostają do wykonania. [Pobierz v0.1.0](https://github.com/niwciu/MODBUS/releases/tag/v0.1.0).
 
 W istniejących aplikacjach sprawdź wynik inicjalizacji, zmień `fun_conde` na `fun_code` i uwzględnij zmianę limitu czasu z 20 na 1000 ms. Zobacz [migrację](migration.md).
 
