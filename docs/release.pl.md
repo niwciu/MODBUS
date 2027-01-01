@@ -9,6 +9,8 @@
 | Pages dry run | Ręcznie | Wywołuje Documentation w celu przygotowania archiwum strony |
 | Release dry run | Ręcznie | Pakuje `lib/modbus` i `LICENSE` z wybranego commitu wraz z SHA-256 |
 
+Archiwum na licencji MIT zawiera rdzeń biblioteki i pliki CMake. Sterowniki, szablony i przykłady znajdziesz w pełnym repozytorium z tego samego commitu. Przed redystrybucją całości sprawdź osobno warunki licencji komponentów zewnętrznych.
+
 ## Jak sprawdzić wersję
 
 1. W Actions wybierz gałąź i potwierdź SHA commitu w obu automatycznych przebiegach. Sprawdź każde zadanie i pobierz raporty w ciągu siedmiu dni. Kontrola firmware buduje też projekty stanowiskowe. Fizyczne HIL jest opcjonalne.

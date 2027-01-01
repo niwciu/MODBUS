@@ -9,6 +9,8 @@
 | Pages dry run | Manual | Reuses Documentation to build the site archive |
 | Release dry run | Manual | Packages `lib/modbus` and `LICENSE` from the selected commit with SHA-256 |
 
+The MIT archive contains the library core and CMake files. For board drivers, templates and examples use the full checkout at the same revision. Check third-party notices separately before redistributing the full tree.
+
 ## Verify a revision
 
 1. In Actions select the branch and confirm the commit SHA in both automatic runs. Check every job and download reports within seven days. Firmware checks build the bench projects. Physical HIL is optional.

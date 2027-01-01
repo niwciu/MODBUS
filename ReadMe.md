@@ -10,7 +10,7 @@
 ![GitHub branch check runs](https://img.shields.io/github/check-runs/niwciu/MODBUS/develop)
 ![CI Pipeline](https://github.com/niwciu/MODBUS/actions/workflows/CI_pipeline.yml/badge.svg?branch=develop)
 
-The driver refactor is on **`develop`**. No release has been published. Physical hardware-in-the-loop testing is pending.
+For a tagged version, check [GitHub Releases](https://github.com/niwciu/MODBUS/releases). Physical hardware-in-the-loop testing is pending.
 
 ## 🚀 Features
 
