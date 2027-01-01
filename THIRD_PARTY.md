@@ -29,7 +29,7 @@ There are three tracked scripts in `doc/MODBUS_lib_doc/html`. Keep the complete 
 
 [jQuery UI Touch Punch 0.2.3](http://touchpunch.furf.com/) © 2011–2014 Dave Furfero. The [upstream README](https://github.com/furf/jquery-ui-touch-punch/blob/4bc009145202d9c7483ba85f3a236a8f3470354d/README.md) offers MIT or GPL v2 and requests attribution and a link. That snapshot identifies 0.2.3 in bower.json and has no standalone license file. Preserve its dual-license header. Include this register and license texts when copying the historical site separately.
 
-## STM32CubeIDE output to verify
+## STM32CubeIDE project output
 
 Under `examples` and `test/hw_test`, the G070RB projects contain 19 files attributed to STM32CubeIDE with STMicroelectronics notices.
 
@@ -41,4 +41,8 @@ Under `examples` and `test/hw_test`, the G070RB projects contain 19 files attrib
 | `Core/Src/sysmem.c` | 4 | 2022 |
 | Bench `Core/Src/main.c` | 2 | 2022 |
 
-All refer to a LICENSE in the software component root. The AS-IS fallback is not a redistribution grant. [ST community guidance on generated projects](https://community.st.com/stm32cubeide-mcus-28/sources-from-st-licensed-as-is-what-does-it-mean-17807) discusses selecting a project license while retaining ST notices. Confirm these are project-generated outputs and check the original generation terms before applying that guidance. For copied package files obtain the package version and accompanying license. Neither the copyright dates nor CMSIS versions identify the IDE release.
+The project owner confirmed that STM32CubeIDE generated all 19 files in the owner's own projects. They were not copied from an ST firmware package. The IDE version is unknown. Neither copyright years nor CMSIS versions establish which generator terms applied.
+
+The project distributes these generated files under its [MIT license](LICENSE) and retains all original STMicroelectronics copyright notices. This treatment relies on the confirmed origin and [ST community guidance of 19 April 2022](https://community.st.com/stm32cubeide-mcus-28/sources-from-st-licensed-as-is-what-does-it-mean-17807) on selecting a license for project output. The guidance is not a version-specific license certificate. The AS-IS fallback in the headers describes warranty, not permission to redistribute.
+
+SLA0048 concerns the software package itself. Neither Rev 4 (2018) nor the [agreement documented for STM32CubeIDE 2.3.0](https://dev.st.com/stm32cube-docs/stm32cubeide/2.3.0/en/docs/markup/SLAA48/SLA0048_STM32CubeIDE.html) identifies the version used here or automatically licenses an entire generated project. The separate terms for bundled components above still apply.
