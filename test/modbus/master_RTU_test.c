@@ -337,7 +337,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedAndM
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_RECIVED, modbus_master_manager_state_machine);
 }
 // timeout tests
-TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhenRespTimeOutTimerEqual1ThenReportTimeOutError)
+TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhenRespTimeOutTimerExpiresThenReportTimeOutError)
 {
     modbus_adr_t coil_adr = 0x0002;
     modbus_device_ID_t slave_ID = 0x09;
@@ -351,6 +351,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhen
     modbus_master_resp_timeout_timer = 20;
     update_modbus_master_manager();
     modbus_master_resp_timeout_timer = 1;
+    update_modbus_master_timout_timer();
     update_modbus_master_manager();
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
     TEST_ASSERT_EQUAL_HEX8(slave_ID, modbus_master_error_rep.slave_ID);
@@ -358,7 +359,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhen
     TEST_ASSERT_EQUAL_HEX16(coils_qty, modbus_master_error_rep.data_qty);
     TEST_ASSERT_EQUAL(MODBUS_READ_COILS_FUNC_CODE, modbus_master_error_rep.fun_code);
 }
-TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhenRespTimeOutTimerEqual1AndErrorReportedThenPushMsgBuferPtrToFreeQueue)
+TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhenRespTimeOutTimerExpiresAndErrorReportedThenPushMsgBuferPtrToFreeQueue)
 {
     modbus_adr_t coil_adr = 0x0002;
     modbus_device_ID_t slave_ID = 0x09;
@@ -372,11 +373,12 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhen
     modbus_master_resp_timeout_timer = 20;
     update_modbus_master_manager();
     modbus_master_resp_timeout_timer = 1;
+    update_modbus_master_timout_timer();
     update_modbus_master_manager();
     TEST_ASSERT_NULL(msg_buf);
 }
 
-TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhenRespTimeOutTimerEqual1AndErrorReportedThenDisableTimeOutTimer)
+TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhenRespTimeOutTimerExpiresAndErrorReportedThenDisableTimeOutTimer)
 {
     modbus_adr_t coil_adr = 0x0002;
     modbus_device_ID_t slave_ID = 0x09;
@@ -390,11 +392,12 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhen
     modbus_master_resp_timeout_timer = 20;
     update_modbus_master_manager();
     modbus_master_resp_timeout_timer = 1;
+    update_modbus_master_timout_timer();
     update_modbus_master_manager();
     TEST_ASSERT_EQUAL(0, modbus_master_msg_repeat_counter);
 }
 
-TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhenRespTimeOutTimerEqual1AndErrorReportedThenSetMasterIdleState)
+TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhenRespTimeOutTimerExpiresAndErrorReportedThenSetMasterIdleState)
 {
     modbus_adr_t coil_adr = 0x0002;
     modbus_device_ID_t slave_ID = 0x09;
@@ -408,6 +411,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitAndAnyRequestTransmittedWhen
     modbus_master_resp_timeout_timer = 20;
     update_modbus_master_manager();
     modbus_master_resp_timeout_timer = 1;
+    update_modbus_master_timout_timer();
     update_modbus_master_manager();
     TEST_ASSERT_EQUAL(MODBUS_MASTER_IDLE, modbus_master_manager_state_machine);
 }
@@ -431,6 +435,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
     TEST_ASSERT_EQUAL(20, modbus_master_resp_timeout_timer);
     update_modbus_master_manager();
     modbus_master_resp_timeout_timer = 1;
+    update_modbus_master_timout_timer();
     update_modbus_master_manager();
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
     TEST_ASSERT_EQUAL_HEX8(slave_ID, modbus_master_error_rep.slave_ID);
@@ -463,6 +468,7 @@ TEST(Master_RTU_test, GivenModbusMasterInRTUmodeInitWhenAndAnyRequestTransmitedA
     TEST_ASSERT_EQUAL(15, modbus_master_resp_timeout_timer);
     update_modbus_master_manager();
     modbus_master_resp_timeout_timer = 1;
+    update_modbus_master_timout_timer();
     update_modbus_master_manager();
     TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_TIMEOUT_ERR, modbus_master_error_rep.resp_read_error);
     TEST_ASSERT_EQUAL_HEX8(slave_ID, modbus_master_error_rep.slave_ID);

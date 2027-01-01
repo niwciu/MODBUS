@@ -35,8 +35,26 @@ W nagłówku ustaw oba ID, rozmiar mapy i okres odświeżania. W module mostka d
 
 ## Files · Pliki
 
-M/S use `Core/Inc/modbus_driver_config.h` and `Core/Src/modbus_driver_interface.c`. B uses separate pairs with `modbus_master_driver_` and `modbus_slave_driver_` prefixes. Edit the supplied sources and CMakeLists.txt. Regenerate out/ after changing MCU or compiler. Keep startup, CMSIS and linker inputs under version control.
+| MCU | MASTER | SLAVE | BRIDGE master / slave |
+|---|---|---|---|
+| G070RB | DMA/HW | IRQ/HW | DMA/HW + IRQ/HW |
+| G474RE | DMA/HW | IRQ/HW | DMA/HW + DMA/HW |
+| ATmega328P | IRQ/SW | IRQ/SW | — |
 
-M/S mają wspólny schemat nazw sterownika, B osobne pary dla obu ról. Edytuj dostarczone źródła i CMakeLists.txt. Po zmianie MCU lub kompilatora wygeneruj ponownie out/. Zachowaj w repozytorium startup, CMSIS i skrypt linkera.
+Each example sets `MODBUS_REQUIRED_ROLE` to match its entry point and links `modbus_lib.a` once. Keep only application and board sources in `C_SRCS`.
 
-[Build](testing.md) · [Kompilacja](testing.md) · [Files / Pliki](inventory.md)
+Każdy przykład ustawia `MODBUS_REQUIRED_ROLE` zgodnie z punktem wejścia i linkuje `modbus_lib.a` jeden raz. W `C_SRCS` zostaw tylko źródła aplikacji i płytki.
+
+Each STM32 role accepts IRQ/SW, IRQ/HW, DMA/SW and DMA/HW. G070R templates cover USART1–4. G474RE covers USART1–3 and UART4–5. AVR supports IRQ/SW only. The STM32 templates default to IRQ/SW. See [porting](port.md) and [CMake](link.md).
+
+Każda rola STM32 obsługuje IRQ/SW, IRQ/HW, DMA/SW i DMA/HW. Szablony G070R obejmują USART1–4, a G474RE USART1–3 oraz UART4–5. AVR obsługuje tylko IRQ/SW. Szablony STM32 startują z IRQ/SW. Zobacz [portowanie](port.md) i [CMake](link.md).
+
+| Template · Szablon | SW DE | HW DE |
+|---|---|---|
+| G070 USART4 | PB3 | PA15 AF4 |
+| G474 UART4 | PB7 | PA15 AF8 |
+| G474 UART5 | PB6 | PB4 AF8 |
+
+For these three ports, rewire DE when switching modes. UART5 TX uses PC12 and RX uses PD2. Check the [ST pin data](https://github.com/STMicroelectronics/STM32_open_pin_data) for your package.
+
+Na tych trzech portach zmiana trybu wymaga przepięcia DE. UART5 używa PC12 dla TX i PD2 dla RX. Sprawdź dane ST dla swojej obudowy.

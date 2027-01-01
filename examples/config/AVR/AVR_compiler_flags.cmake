@@ -1,5 +1,6 @@
 set(COMPILE_OPTIONS
--mmcu=${MMCU} 
+-mmcu=${MMCU}
+-fstack-usage
 -std=gnu99 
 -Os 
 -Wall
@@ -21,5 +22,5 @@ set(COMPILE_OPTIONS
 -fno-tree-scev-cprop
 -ffreestanding #flag required by util/delay.h 
 )
-set(LD_FLAGS "-mmcu=${MMCU} -Wl,--gc-sections")
+set(LD_FLAGS "-mmcu=${MMCU} -Wl,--gc-sections,-Map=${CMAKE_PROJECT_NAME}.map")
 set(CMAKE_EXE_LINKER_FLAGS "${LD_FLAGS}")

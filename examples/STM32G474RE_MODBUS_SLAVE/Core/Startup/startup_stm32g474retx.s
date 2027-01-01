@@ -122,7 +122,6 @@ g_pfnVectors:
   .word DMA1_Channel5_IRQHandler
   .word DMA1_Channel6_IRQHandler
   .word DMA1_Channel7_IRQHandler
-  .word DMA1_Channel8_IRQHandler
   .word ADC1_2_IRQHandler
   .word USB_HP_IRQHandler
   .word USB_LP_IRQHandler

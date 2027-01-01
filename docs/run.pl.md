@@ -10,13 +10,14 @@ Zainstaluj CMake 3.20+, Ninja i arm-none-eabi-gcc z newlib. Uruchom w katalogu r
 ```sh
 --8<-- "snippets/build.inc"
 ```
+Domyślnie ten przykład używa SLAVE, TX przez IRQ i sprzętowego DE. Przed podłączeniem sprawdź **Current configuration**.
 Otwórz wynikowy ELF w debuggerze. Wybierz STM32G474RE i ST-LINK/SWD. Sprawdź płytkę, zaprogramuj i zweryfikuj obraz, zresetuj układ i zatrzymaj się w `main_app_slave`. Wznów przed wysłaniem ramki. Pułapki zmieniają timing.
 
 Dla ATmega328P wybierz [kompilację AVR](testing.md). Sprawdź 16 MHz, kierunek na PD2 i 9600 baud. Przed wdrożeniem zmierz zapas stosu pod obciążeniem.
 
 ## Pierwszy odczyt
 
-Według `Core/Inc/modbus_driver_config.h` podłącz USART3 PB10 TX, PB11 RX i PB14 DE przez zgodny transceiver RS-485 do adaptera testowego. Dla tego przykładu ustaw 115200 8N2 (NONE ustawia USART_CR2_STOP_1).
+Według `Drivers/modbus_slave/modbus_driver_config.h` podłącz USART3 PB10 TX, PB11 RX i PB14 DE przez zgodny transceiver RS-485 do adaptera testowego. Dla tego przykładu ustaw 115200 8N2 (NONE ustawia USART_CR2_STOP_1).
 <div class="bus"><span>115200 · NONE · ID 1</span><b>→</b><span>FC03 · 0 · qty 1</span><b>→</b><span>2001 · 0x07D1</span></div>
 To wartość oczekiwana przed zapisem. Przy ciszy sprawdź RX i DE, identyfikator i surowy adres 0. W inicjalizatorze tablicy `hreg_data` w `examples/src/main_app_slave.c` zmień pierwszy element na 2002, przebuduj i powtórz odczyt.
 

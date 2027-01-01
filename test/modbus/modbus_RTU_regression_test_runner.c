@@ -2,6 +2,10 @@
 
 TEST_GROUP_RUNNER(Modbus_RTU_regression_test)
 {
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenDefaultPortThenBaudDependsOnlyOnNonzeroRate);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenUnarmedCallbacksWhenDriversInitThenAllSubscriptionsAreReady);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenMasterTxFailureWhenRetriesExhaustedThenNextRequestSucceeds);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenSlaveTxFailureThenOnlyNextSuccessfulResponseRaisesEvent);
     RUN_TEST_CASE(Modbus_RTU_regression_test, GivenShortOrLongWriteWhenCRCIsCorrectThenSlaveDoesNotWriteOrRespond);
     RUN_TEST_CASE(Modbus_RTU_regression_test, GivenSynchronousSlaveWhenMultipleWritesReceivedThenBothWritesSucceed);
     RUN_TEST_CASE(Modbus_RTU_regression_test, GivenInvalidReinitWhenTransferContinuesThenBothDriversRemainActive);

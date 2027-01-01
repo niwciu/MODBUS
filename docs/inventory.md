@@ -8,7 +8,8 @@
 
 | File under examples/ · Plik | Action · Zadanie | Check · Kontrola |
 |---|---|---|
-| R `<board>_MODBUS_<role>/CMakeLists.txt` | MCU, C_SRCS, INCLUDE_DIRS, ASM_SRCS (STM32), MMCU (AVR) | verbose build |
+| R `<board>_MODBUS_<role>/CMakeLists.txt` | MCU, C_SRCS, INCLUDE_DIRS, ASM_SRCS (STM32), MMCU (AVR) | `target_link_libraries` |
+| G `<build>/modbus/modbus_lib.a` | selected roles and drivers / wybrane role i sterowniki | ELF, map |
 | R `config/STM32/Toolchain-arm-gcc.cmake`, `compiler_flags.cmake` | compiler, Cortex and ELF / kompilator i rdzeń | CPU, ABI |
 | R `config/AVR/Toolchain-AVR-gcc.cmake`, `AVR_compiler_flags.cmake` | compiler, clock / kompilator, zegar | avr-size, SRAM |
 | P `Core/Src/main.c`, `Core/Inc/main.h` | startup, baud, addresses / start, prędkość, adresy | main_app_* |
@@ -21,16 +22,16 @@
 | P `Core/Startup/*.s`, `Drivers/CMSIS/`, `linker.ld` | STM32 vectors and memory / wektory i pamięć | IRQ, map |
 | P `Core/Inc/core_init.h`, `Core/Src/core_init.c` | STM32 clocks, SysTick / zegary | 1 ms |
 | R `syscalls.c`, `sysmem.c` where linked / jeśli linkowane | G474RE slave borrows G070RB slave sources / zależność od G070RB | linker |
-| P `Core/Inc/modbus_driver_config.h`, `Core/Src/modbus_driver_interface.c` | single role / jedna rola | RX, TX, DE |
-| P `modbus_{master,slave}_driver_config.h`, `modbus_{master,slave}_driver_interface.c` | bridge, one pair per port / para na port | independent IRQ |
+| P `Drivers/modbus_<role>/driver.cmake`, `modbus_driver_config.h` | resources and wiring / zasoby i piny | RX, TX, DE |
+| P `modbus_driver_interface.c`, `modbus_driver_private.h` (STM32), `stm32.cmake` | separate instance per role / osobna instancja na rolę | independent IRQ |
 | P `LED_driver.h`, `LED_driver.c` | slave demo only / tylko demo slave | coil 21 |
 
 ## [03](link.md) · [Projekt](link.md)
 
 | File under lib/modbus · Plik | Action · Zadanie | Check · Kontrola |
 |---|---|---|
-| R `CMakeLists.txt`, `common/`, `master_internall/`, `slave_internall/` | keep library tree / zachowaj strukturę | modbus_lib |
-| P `modbus_config.h` | one effective configuration / jedna konfiguracja | inspect include order, especially AVR master Core/Inc/modbus_config.h |
+| R `CMakeLists.txt`, `modbus.cmake`, `common/`, `master_internall/`, `slave_internall/` | keep library tree / zachowaj strukturę | modbus_lib |
+| P `modbus_config.h` | one effective configuration / jedna konfiguracja | inspect include order, especially AVR master and slave Core/Inc/modbus_config.h |
 | R `modbus_public_type.h`, `modbus_driver_interface.h` | shared types and contract / typy i kontrakt | compiler warnings |
 | R `modbus_slave.c/.h`, `modbus_master.c/.h` | selected role / wybrana rola | init status |
 

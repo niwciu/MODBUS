@@ -47,6 +47,96 @@ TEST_TEAR_DOWN(Modbus_RTU_regression_test)
     register_app_data_to_modbus_slave_coils_table(0, NULL);
 }
 
+static bool master_tx_error;
+static bool slave_tx_error;
+static unsigned int sent_events;
+extern bool master_subscribed_at_init;
+extern bool slave_subscribed_at_init;
+
+bool master_subscribe_before_init(void)
+{
+    return true;
+}
+
+bool slave_subscribe_before_init(void)
+{
+    return true;
+}
+
+bool master_modbus_tx_failed(void)
+{
+    return master_tx_error;
+}
+
+bool slave_modbus_tx_failed(void)
+{
+    return slave_tx_error;
+}
+
+static void response_sent(void)
+{
+    sent_events++;
+}
+
+TEST(Modbus_RTU_regression_test, GivenDefaultPortThenBaudDependsOnlyOnNonzeroRate)
+{
+    TEST_ASSERT_FALSE(master_baud_rate_is_correct(0));
+    TEST_ASSERT_FALSE(master_bind_rx_buffer(NULL, 1));
+    TEST_ASSERT_FALSE(master_modbus_tx_blocked());
+    TEST_ASSERT_FALSE(master_modbus_tx_deferred());
+    TEST_ASSERT_FALSE(slave_baud_rate_is_correct(0));
+    TEST_ASSERT_TRUE(master_baud_rate_is_correct(230400));
+    TEST_ASSERT_TRUE(slave_baud_rate_is_correct(230400));
+}
+
+TEST(Modbus_RTU_regression_test, GivenUnarmedCallbacksWhenDriversInitThenAllSubscriptionsAreReady)
+{
+    mock_master_msg_tx_done_cb = NULL;
+    mock_master_1_5_char_break_cb = NULL;
+    mock_master_3_5_char_break_cb = NULL;
+    mock_master_frame_error_cb = NULL;
+    mock_msg_tx_done_cb = NULL;
+    mock_1_5_char_break_cb = NULL;
+    mock_3_5_char_break_cb = NULL;
+    mock_frame_error_cb = NULL;
+    TEST_ASSERT_EQUAL(MODBUS_INIT_OK, modbus_master_init(RTU, 9600, EVEN));
+    TEST_ASSERT_EQUAL(MODBUS_INIT_OK, modbus_slave_init(RTU, 9600, EVEN, 1));
+    TEST_ASSERT_TRUE(master_subscribed_at_init);
+    TEST_ASSERT_TRUE(slave_subscribed_at_init);
+}
+
+TEST(Modbus_RTU_regression_test, GivenMasterTxFailureWhenRetriesExhaustedThenNextRequestSucceeds)
+{
+    modbus_master_read_holding_reg(7, 1, 1);
+    master_tx_error = true;
+    for (int i = 0; i <= MODBUS_MASTER_REQ_REPEAT_ON_ANY_ERROR; i++)
+    {
+        update_modbus_master_manager();
+        update_modbus_master_manager();
+    }
+    master_tx_error = false;
+    TEST_ASSERT_EQUAL(MODBUS_MASTER_RESP_FRAME_ERR, modbus_master_error_rep.resp_read_error);
+    modbus_master_read_holding_reg(7, 1, 1);
+    send_req();
+    receive_resp(read_resp, sizeof(read_resp), false, false);
+    TEST_ASSERT_EQUAL(42, mock_master_holding_reg[7]);
+}
+
+TEST(Modbus_RTU_regression_test, GivenSlaveTxFailureThenOnlyNextSuccessfulResponseRaisesEvent)
+{
+    const modbus_buf_t req[] = {1, 3, 0, 0, 0, 1};
+    sent_events = 0;
+    register_slave_resp_send_event_cb(response_sent);
+    slave_tx_error = true;
+    receive_req(req, sizeof(req));
+    slave_tx_error = false;
+    TEST_ASSERT_EQUAL(0, sent_events);
+    mock_slave_sync_tx = true;
+    receive_req(req, sizeof(req));
+    register_slave_resp_send_event_cb(NULL);
+    TEST_ASSERT_EQUAL(1, sent_events);
+}
+
 TEST(Modbus_RTU_regression_test, GivenShortOrLongWriteWhenCRCIsCorrectThenSlaveDoesNotWriteOrRespond)
 {
     const modbus_buf_t write_reg[] = {1, 6, 0, 0, 0, 42, 0};

@@ -56,6 +56,8 @@ PRIVATE modbus_queue_t *tx_rx_q = &master_tx_rx_queue;
 PRIVATE modbus_msg_t modbus_msg[MODBUS_MASTER_MAX_MSG_QUEUE_ITEMS];
 PRIVATE modbus_msg_t *msg_buf = NULL;
 PRIVATE volatile modbus_timer_t modbus_master_resp_timeout_timer = 0;
+static volatile bool resp_timeout_expired;
+static volatile bool waiting_for_bus;
 PRIVATE uint8_t modbus_master_msg_repeat_counter = 0;
 
 PRIVATE volatile modbus_status_flag_t MODBUS_MASTER_TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_UNKNOWN;
@@ -65,12 +67,15 @@ PRIVATE volatile modbus_status_flag_t MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBU
 PRIVATE volatile modbus_status_flag_t MODBUS_MASTER_RTU_CRC_ERROR_FLAG = MODBUS_FLAG_UNKNOWN;
 
 static void modbus_master_send_req_from_msg_buf(void);
+static void handle_modbus_master_state(void);
+static void modbus_master_wait_for_bus(void);
+static void modbus_master_repeat_request(bool blocked);
 static bool init_arguments_are_valid(modbus_mode_t mode, baud_t baud_rate, parity_t parity);
 static bool modbus_master_resp_is_correct(const modbus_msg_t *msg);
 static modbus_master_error_report_t get_master_error_report(modbus_master_resp_read_error_t error);
 static void register_msg_req_resp_data_buffers(modbus_mode_t mode);
 static void push_all_available_msg_buffer_to_free_queue(void);
-static void init_master_RTU_driver(baud_t baud_rate, parity_t parity);
+static void init_master_RTU_driver(baud_t baud_rate, parity_t parity, bool subscribe_first);
 static void init_master_internall_data(void);
 static modbus_master_req_ret_t generate_request(req_input_param_struct_t *req_param);
 static modbus_ret_t generate_request_PDU_data(modbus_msg_t *msg_buf, req_input_param_struct_t *req_param);
@@ -96,6 +101,39 @@ static void modbus_master_RTU_CRC_error_state_handling(void);
 static void modbus_master_frame_error_state_handling(void);
 
 static void modbus_master_msg_process_end(void);
+
+// A port can override these checks without changing the public driver table.
+MODBUS_DRIVER_WEAK bool master_baud_rate_is_correct(baud_t baud)
+{
+    return baud_rate_is_correct(baud);
+}
+
+MODBUS_DRIVER_WEAK bool master_subscribe_before_init(void)
+{
+    return false;
+}
+
+MODBUS_DRIVER_WEAK bool master_bind_rx_buffer(modbus_req_resp_t *recv_buf, modbus_device_ID_t slave_ID)
+{
+    (void)recv_buf;
+    (void)slave_ID;
+    return false;
+}
+
+MODBUS_DRIVER_WEAK bool master_modbus_tx_blocked(void)
+{
+    return false;
+}
+
+MODBUS_DRIVER_WEAK bool master_modbus_tx_deferred(void)
+{
+    return false;
+}
+
+MODBUS_DRIVER_WEAK bool master_modbus_tx_failed(void)
+{
+    return false;
+}
 
 /**
  * @brief Function pointer type for handling Modbus master function codes.
@@ -334,7 +372,7 @@ e_modbus_init_t modbus_master_init(modbus_mode_t mode, baud_t baud_rate, parity_
     modbus_queue_init(tx_rx_q);
     push_all_available_msg_buffer_to_free_queue();
     init_master_internall_data();
-    init_master_RTU_driver(baud_rate, parity);
+    init_master_RTU_driver(baud_rate, parity, master_subscribe_before_init());
     return MODBUS_INIT_OK;
 }
 
@@ -353,13 +391,29 @@ e_modbus_init_t modbus_master_init(modbus_mode_t mode, baud_t baud_rate, parity_
  */
 void update_modbus_master_manager(void)
 {
+    static bool manager_active;
+    if (manager_active)
+    {
+        return;
+    }
+    if ((MODBUS_MASTER_IDLE == modbus_master_manager_state_machine) && master_modbus_tx_blocked())
+    {
+        return;
+    }
+    manager_active = true;
+    handle_modbus_master_state();
+    manager_active = false;
+}
+
+static void handle_modbus_master_state(void)
+{
     switch (modbus_master_manager_state_machine)
     {
     case MODBUS_MASTER_IDLE:
         modbus_master_idle_state_handling();
         break;
     case MODBUS_MASTER_REPEAT_REQUEST:
-        modbus_master_send_req_from_msg_buf();
+        modbus_master_repeat_request(master_modbus_tx_blocked());
         break;
     case MODBUS_MASTER_TRANSMITTING_REQ:
         modbus_master_transmitting_state_handling();
@@ -387,9 +441,14 @@ void update_modbus_master_manager(void)
  */
 void update_modbus_master_timout_timer(void)
 {
-    if (modbus_master_resp_timeout_timer > 1)
+    if (modbus_master_resp_timeout_timer > 0)
     {
         modbus_master_resp_timeout_timer--;
+        if (0 == modbus_master_resp_timeout_timer)
+        {
+            // A completed recovery gap wins even if the manager has not run yet.
+            resp_timeout_expired = !waiting_for_bus || !master_modbus_tx_failed();
+        }
     }
 }
 
@@ -404,6 +463,8 @@ void update_modbus_master_timout_timer(void)
  */
 static void modbus_master_send_req_from_msg_buf(void)
 {
+    // Close the previous RX window before clearing its flags.
+    bool buffer_bound = master_bind_rx_buffer(&msg_buf->resp, msg_buf->req.data[MODBUS_SLAVE_ADR_IDX]);
     msg_buf->resp.len = 0;
     MODBUS_MASTER_TIMER_1_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_CLEARED;
@@ -411,14 +472,27 @@ static void modbus_master_send_req_from_msg_buf(void)
     MODBUS_MASTER_RTU_CRC_ERROR_FLAG = MODBUS_FLAG_CLEARED;
     MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBUS_FLAG_SET;
     modbus_master_manager_state_machine = MODBUS_MASTER_TRANSMITTING_REQ;
-    master_RTU_driver->enable_rcev(&msg_buf->resp);
+    if (!buffer_bound)
+    {
+        master_RTU_driver->enable_rcev(&msg_buf->resp);
+    }
     master_RTU_driver->send(msg_buf->req.data, msg_buf->req.len);
+    if (master_modbus_tx_deferred())
+    {
+        MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBUS_FLAG_CLEARED;
+        modbus_master_manager_state_machine = MODBUS_MASTER_REPEAT_REQUEST;
+        modbus_master_wait_for_bus();
+    }
+    else
+    {
+        waiting_for_bus = false;
+    }
 }
 
 static bool init_arguments_are_valid(modbus_mode_t mode, baud_t baud_rate, parity_t parity)
 {
     return ((mode_is_correct(mode)) &&
-            (baud_rate_is_correct(baud_rate)) &&
+            (master_baud_rate_is_correct(baud_rate)) &&
             (parity_is_correct(parity)));
 }
 
@@ -466,13 +540,20 @@ static void push_all_available_msg_buffer_to_free_queue(void)
     }
 }
 
-static void init_master_RTU_driver(baud_t baud_rate, parity_t parity)
+static void init_master_RTU_driver(baud_t baud_rate, parity_t parity, bool subscribe_first)
 {
-    master_RTU_driver->init(baud_rate, parity);
+    if (!subscribe_first)
+    {
+        master_RTU_driver->init(baud_rate, parity);
+    }
     master_RTU_driver->subscribe_msg_tx_done_cb(modbus_master_req_sended_callback);
     master_RTU_driver->subscribe_t_1_5_char_expired_cb(modbus_master_T_1_5_char_expired_callback);
     master_RTU_driver->subscribe_t_3_5_char_expired_cb(modbus_master_T_3_5_char_expired_callback);
     master_RTU_driver->subscribe_modbus_frame_error_cb(modbus_master_frame_error_callback);
+    if (subscribe_first)
+    {
+        master_RTU_driver->init(baud_rate, parity);
+    }
 }
 
 static void init_master_internall_data(void)
@@ -571,6 +652,7 @@ static modbus_ret_t generate_request_PDU_data(modbus_msg_t *msg_buf, req_input_p
  */
 static void modbus_master_enable_resp_timeout_timer(void)
 {
+    resp_timeout_expired = false;
     modbus_master_resp_timeout_timer = MODBUS_MASTER_RESP_TIME_OUT_MS;
 }
 
@@ -584,6 +666,8 @@ static void modbus_master_enable_resp_timeout_timer(void)
 static void modbus_master_disable_resp_timeout_timer(void)
 {
     modbus_master_resp_timeout_timer = 0;
+    resp_timeout_expired = false;
+    waiting_for_bus = false;
 }
 
 /**
@@ -599,6 +683,7 @@ static void modbus_master_disable_resp_timeout_timer(void)
  */
 static void modbus_master_req_sended_callback(void)
 {
+    modbus_master_enable_resp_timeout_timer();
     MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBUS_FLAG_CLEARED;
 }
 
@@ -630,7 +715,11 @@ static void modbus_master_T_1_5_char_expired_callback(void)
  */
 static void modbus_master_T_3_5_char_expired_callback(void)
 {
-    MODBUS_MASTER_TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_SET;
+    // The first event wins even if the manager runs after the deadline.
+    if (!resp_timeout_expired)
+    {
+        MODBUS_MASTER_TIMER_3_5_CHAR_FLAG = MODBUS_FLAG_SET;
+    }
 }
 
 /**
@@ -682,6 +771,32 @@ static void modbus_master_idle_state_handling(void)
         modbus_master_send_req_from_msg_buf();
     }
 }
+
+static void modbus_master_repeat_request(bool blocked)
+{
+    if (waiting_for_bus && resp_timeout_expired)
+    {
+        modbus_master_resp_timeout_handle();
+    }
+    else if (!blocked)
+    {
+        modbus_master_send_req_from_msg_buf();
+    }
+    else
+    {
+        modbus_master_wait_for_bus();
+    }
+}
+
+static void modbus_master_wait_for_bus(void)
+{
+    if (!waiting_for_bus || ((0 == modbus_master_resp_timeout_timer) && !resp_timeout_expired))
+    {
+        waiting_for_bus = true;
+        modbus_master_enable_resp_timeout_timer();
+    }
+}
+
 /**
  * @brief Handles the state during Modbus message transmission.
  *
@@ -691,15 +806,27 @@ static void modbus_master_idle_state_handling(void)
  * It checks if the transmission flag (`MODBUS_MASTER_REQ_TRANSMITION_FLAG`) is cleared,
  * indicating that the system is ready to transmit a Modbus request.
  * Upon clearing the transmission flag:
- * - The response timeout timer is enabled using `modbus_master_enable_resp_timeout_timer`.
+ * - The response timer has already started in the TX complete callback.
  * - The state machine transitions to `MODBUS_MASTER_RESP_WAITING`.
  */
 static void modbus_master_transmitting_state_handling(void)
 {
-    if (MODBUS_FLAG_CLEARED == MODBUS_MASTER_REQ_TRANSMITION_FLAG)
+    if (waiting_for_bus && resp_timeout_expired)
     {
-        modbus_master_enable_resp_timeout_timer();
+        modbus_master_resp_timeout_handle();
+    }
+    else if (master_modbus_tx_failed())
+    {
+        MODBUS_MASTER_REQ_TRANSMITION_FLAG = MODBUS_FLAG_CLEARED;
+        modbus_master_frame_error_state_handling();
+    }
+    else if (MODBUS_FLAG_CLEARED == MODBUS_MASTER_REQ_TRANSMITION_FLAG)
+    {
         modbus_master_manager_state_machine = MODBUS_MASTER_RESP_WAITING;
+    }
+    else if (!waiting_for_bus && master_modbus_tx_blocked())
+    {
+        modbus_master_wait_for_bus();
     }
 }
 
@@ -710,17 +837,18 @@ static void modbus_master_transmitting_state_handling(void)
  * and flags related to Modbus communication:
  * - If `MODBUS_MASTER_TIMER_1_5_CHAR_FLAG` is set, it calls
  *   `modbus_master_RTU_recv_state_handle` to handle the reception of Modbus data.
- * - If `modbus_master_resp_timeout_timer` equals 1, indicating a response timeout,
+ * - If `modbus_master_resp_timeout_timer` expires, indicating a response timeout,
  *   it calls `modbus_master_resp_timeout_handle` to handle the timeout error
  *   and subsequently ends the message processing using `modbus_master_msg_process_end`.
  */
 static void modbus_master_resp_waiting_state_handling(void)
 {
+    bool timeout = resp_timeout_expired;
     if (MODBUS_FLAG_SET == MODBUS_MASTER_TIMER_1_5_CHAR_FLAG)
     {
         modbus_master_RTU_recv_state_handle();
     }
-    else if (1 == modbus_master_resp_timeout_timer)
+    else if (timeout)
     {
         modbus_master_resp_timeout_handle();
     }
@@ -809,25 +937,26 @@ static void modbus_master_RTU_recv_state_handle(void)
  */
 static void modbus_master_resp_recived_state_handling(void)
 {
-    if ((MODBUS_FLAG_SET == MODBUS_MASTER_FRAME_ERROR_FLAG) && (MODBUS_FLAG_SET == MODBUS_MASTER_TIMER_3_5_CHAR_FLAG))
+    // Sample timeout first. The ISR publishes errors before the 3.5T flag.
+    bool timeout = resp_timeout_expired;
+    if (MODBUS_FLAG_SET == MODBUS_MASTER_TIMER_3_5_CHAR_FLAG)
     {
-        modbus_master_frame_error_state_handling();
-    }
-    else if ((MODBUS_FLAG_SET == MODBUS_MASTER_RTU_CRC_ERROR_FLAG) && (MODBUS_FLAG_SET == MODBUS_MASTER_TIMER_3_5_CHAR_FLAG))
-    {
-        modbus_master_RTU_CRC_error_state_handling();
-    }
-    else if ((MODBUS_FLAG_CLEARED == MODBUS_MASTER_FRAME_ERROR_FLAG) && (MODBUS_FLAG_CLEARED == MODBUS_MASTER_RTU_CRC_ERROR_FLAG) && (MODBUS_FLAG_SET == MODBUS_MASTER_TIMER_3_5_CHAR_FLAG))
-    {
-        modbus_master_msg_recived_correctly_state_handle();
-    }
-    else
-    {
-        // do nothing untill 3_5TFlag or timeout event accour
-        if (1 == modbus_master_resp_timeout_timer)
+        if (MODBUS_FLAG_SET == MODBUS_MASTER_FRAME_ERROR_FLAG)
         {
-            modbus_master_resp_timeout_handle();
+            modbus_master_frame_error_state_handling();
         }
+        else if (MODBUS_FLAG_SET == MODBUS_MASTER_RTU_CRC_ERROR_FLAG)
+        {
+            modbus_master_RTU_CRC_error_state_handling();
+        }
+        else
+        {
+            modbus_master_msg_recived_correctly_state_handle();
+        }
+    }
+    else if (timeout)
+    {
+        modbus_master_resp_timeout_handle();
     }
 }
 

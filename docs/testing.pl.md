@@ -10,6 +10,10 @@ Polecenia wykonuj z katalogu repozytorium. Przygotuj CMake 3.20+, Ninja i GCC.
 
 Wymagaj zera błędów i sprawdź liczbę pominiętych testów. Atrapy sterowników testują maszyny stanów RTU. Okablowanie i opóźnienia przerwań wymagają pomiaru.
 
+## Integracja programowa
+
+Po kompilacji uruchom `ctest --test-dir test/modbus/out -L integration -V`. Grupy Unity w `test/integration` łączą publiczne API obu ról ze sterownikami G070 i rejestrami CMSIS w RAM dla wszystkich 16 kombinacji IRQ/DMA oraz programowego i sprzętowego DE na obu portach. Sprawdzają wymianę ramek, CRC, wyjątek, timeout, kierunek DE i powrót po błędzie DMA. Osobny test odtwarza starszy sterownik zerujący callbacki. CI uruchamia je również w Release i z ASan/UBSan. Symulacja wywołuje przerwania ręcznie. Pomiary na magistrali należą do HIL.
+
 ## Firmware
 
 Wybierz [projekt](targets.md), osobny katalog wynikowy i kompilator z nagłówkami docelowymi. Dla STM32 użyj arm-none-eabi-gcc i [instrukcji startowej](run.md). Dla AVR przygotuj avr-gcc, avr-libc i Make.
@@ -47,5 +51,9 @@ Sprawdź [wyzwalacze i artefakty](release.md). Poniższe dodatkowe kontrole wyma
 ```sh
 --8<-- "snippets/verify.inc"
 ```
+
+Oba projekty `test/hw_test/` linkują `modbus_lib.a`. Zachowują USART1 (PB6/PB7), sprzętowe DE (PB3), TX IRQ, TIM7 i 115200 8N2. Test porównuje adresy ISR w sekcji ELF `.isr_vector` z numerami IRQ w CMSIS. CTest obejmuje także inicjalizację obu ról AVR na symulowanych rejestrach.
+
+`check_firmware.py` buduje osiem przykładów i dwa projekty stanowiskowe z ustawieniami domyślnymi. Użyj czystych katalogów Debug i Release. `check_config.py` sprawdza błędne opcje, konflikty i osobny projekt. `check_matrix.py` buduje po 124 konfiguracje na tryb, w tym 16 par na każdy mostek. Wynik `largest_frame` pochodzi z raportów GCC dla pojedynczej funkcji. Do oceny szczytu stosu uwzględnij łańcuch wywołań i przerwania.
 
 Bieżące API powstaje w `reports/doxygen/html/index.html`. Wersjonowane HTML i CHM są archiwalne. Symulacje przerwań i kompilacje wymagają weryfikacji sprzętowej.

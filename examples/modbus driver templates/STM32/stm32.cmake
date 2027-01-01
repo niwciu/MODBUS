@@ -1,0 +1,7 @@
+set(DRIVER_SPLIT ON)
+set(DRIVER_CORE "${CMAKE_CURRENT_LIST_DIR}/modbus_driver_interface.c")
+set(DRIVER_HEADERS "${port}/modbus_driver_config.h" "${CMAKE_CURRENT_LIST_DIR}/modbus_driver_private.h")
+set(DRIVER_TX_IRQ "${CMAKE_CURRENT_LIST_DIR}/modbus_tx_irq.c")
+set(DRIVER_TX_DMA "${CMAKE_CURRENT_LIST_DIR}/modbus_tx_dma.c")
+set(DRIVER_DE_SW "${CMAKE_CURRENT_LIST_DIR}/modbus_de_sw.c")
+set(DRIVER_DE_HW "${CMAKE_CURRENT_LIST_DIR}/modbus_de_hw.c")

@@ -50,8 +50,19 @@ const modbus_RTU_driver_struct_t *get_master_RTU_driver_interface(void)
     return &master_RTU_driver_interface;
 }
 
+bool master_subscribed_at_init;
+bool master_clear_callbacks_at_init;
+
 static void master_usart_init(baud_t baud, parity_t parity)
 {
+    master_subscribed_at_init = (NULL != mock_master_msg_tx_done_cb) && (NULL != mock_master_1_5_char_break_cb) && (NULL != mock_master_3_5_char_break_cb) && (NULL != mock_master_frame_error_cb);
+    if (master_clear_callbacks_at_init)
+    {
+        mock_master_msg_tx_done_cb = NULL;
+        mock_master_1_5_char_break_cb = NULL;
+        mock_master_3_5_char_break_cb = NULL;
+        mock_master_frame_error_cb = NULL;
+    }
     mock_master_USART.baud_rate = baud;
     mock_master_USART.parity = parity;
     mock_master_USART.init_status = DRIVER_INITIALIZED;
