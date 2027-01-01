@@ -62,6 +62,6 @@ The Unity suite covers individual functions and complete RTU transactions with s
 
 ## 📄 License
 
-[MIT](LICENSE) · [Contributing](docs/contributing.md) · [Changelog](docs/changelog.md)
+[MIT](LICENSE) · [Third-party materials](THIRD_PARTY.md) · [Contributing](docs/contributing.md) · [Changelog](docs/changelog.md)
 
 Modbus is a trademark of Schneider Electric. This independent project is not affiliated with Schneider Electric.
