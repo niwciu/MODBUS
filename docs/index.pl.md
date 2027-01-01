@@ -2,7 +2,7 @@
 
 ![MODBUS — biblioteka C dla systemów wbudowanych, Master, Slave i Bridge](assets/modbus_banner.png)
 
-[Zmiany na develop i migracja](migration.md)
+[Kandydat do wydania v0.1.0](changelog.md) · [Migracja](migration.md)
 
 Najpierw odczytaj znaną wartość. Wymieniaj po jednej warstwie i po każdej zmianie powtórz odczyt. Masz już zgodny sterownik? Zacznij od kroku 3.
 
