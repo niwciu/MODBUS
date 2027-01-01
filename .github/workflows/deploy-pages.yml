@@ -1,0 +1,136 @@
+name: Publish release documentation
+on:
+  workflow_dispatch:
+    inputs:
+      main_sha:
+        description: Reviewed full main commit SHA
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-pages
+  cancel-in-progress: false
+
+env:
+  VERSION: v0.1.0
+  ORIGINAL_SHA: 4a68701222d05509466bd90a4399c07a997ea29d
+
+jobs:
+  build:
+    if: github.repository == 'niwciu/MODBUS' && github.ref == 'refs/heads/main' && inputs.main_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      manifest: ${{ steps.manifest.outputs.files }}
+    steps:
+      - name: Verify protected environment and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_SHA: ${{ inputs.main_sha }}
+        run: |
+          test "$REVIEWED_SHA" = "$GITHUB_SHA"
+          api="repos/$GITHUB_REPOSITORY"
+          target="$api/environments/github-pages"
+          gh api "$target" | jq -e '.deployment_branch_policy.custom_branch_policies and any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length == 1) and .reviewers[0].type == "User" and .reviewers[0].reviewer.login == "niwciu")'
+          gh api "$target/deployment-branch-policies" | jq -e '.total_count == 1 and .branch_policies[0].name == "main" and .branch_policies[0].type == "branch"'
+          test "$(gh api "$api/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          if [[ "$VERSION" == v0.1.0 ]]; then
+            test "$(gh api "$api/git/ref/tags/v0.1.0" --jq .object.sha)" = "$ORIGINAL_SHA"
+            gh api "$api/releases/tags/v0.1.0" | jq -e '.draft == false and .prerelease == false'
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm source and version
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Documentation: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$VERSION" == v0.1.0 ]]; then
+            git merge-base --is-ancestor "$ORIGINAL_SHA" HEAD
+            test "$ORIGINAL_SHA" != "$GITHUB_SHA"
+            git diff --exit-code "$ORIGINAL_SHA" HEAD -- . ':(exclude,glob)docs/*.md' ':(exclude).github/workflows/deploy-pages.yml'
+            echo "Release: $ORIGINAL_SHA" >> "$GITHUB_STEP_SUMMARY"
+            git diff --name-status "$ORIGINAL_SHA" HEAD >> "$GITHUB_STEP_SUMMARY"
+          fi
+          test "$(awk '$1 == "PROJECT_NUMBER" {print $3}' doc/Doxyfile)" = "$VERSION"
+          grep -Fw "$VERSION" docs/changelog.md
+          grep -Fw "$VERSION" docs/changelog.pl.md
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-docs.txt
+      - run: python snippets/check.py --integration
+      - run: mkdocs build --strict
+      - run: python snippets/check_links.py
+      - name: Record release pages and banner
+        id: manifest
+        working-directory: site
+        run: |
+          grep -Fwq "$VERSION" index.html
+          grep -Fwq "$VERSION" pl/index.html
+          grep -Fq modbus_banner.png index.html
+          grep -Fq modbus_banner.png pl/index.html
+          echo 'files<<END' >> "$GITHUB_OUTPUT"
+          find . -type f -iname '*.html' -exec sha256sum {} + >> "$GITHUB_OUTPUT"
+          sha256sum ./assets/modbus_banner.png >> "$GITHUB_OUTPUT"
+          echo END >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Recheck public refs after approval
+        run: |
+          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
+          test "$(curl -fsS "$api/branches/main" | jq -r .commit.sha)" = "$GITHUB_SHA"
+          if [[ "$VERSION" == v0.1.0 ]]; then
+            test "$(curl -fsS "$api/git/ref/tags/v0.1.0" | jq -r .object.sha)" = "$ORIGINAL_SHA"
+          fi
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  verify-live:
+    needs: [build, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {}
+    steps:
+      - name: Compare public English and Polish pages with the approved build
+        env:
+          MANIFEST: ${{ needs.build.outputs.manifest }}
+          SITE: https://niwciu.github.io/MODBUS/
+        run: |
+          set -eo pipefail
+          for path in ./index.html ./pl/index.html ./404.html ./assets/modbus_banner.png; do
+            grep -Fq "  $path" <<< "$MANIFEST"
+          done
+          for attempt in {1..22}; do
+            failed=0
+            while read -r hash path; do
+              url="$SITE${path#./}"
+              if ! curl --fail --silent --show-error --max-time 15 "${url%index.html}" | sha256sum | grep -q "^$hash "; then
+                echo "Mismatch or unavailable: $url"
+                failed=1
+                break
+              fi
+            done <<< "$MANIFEST"
+            if (( failed == 0 )); then exit 0; fi
+            sleep 30
+          done
+          exit 1
