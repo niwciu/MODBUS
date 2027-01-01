@@ -17,36 +17,28 @@
 #          cmake -S ./ -B Release -G"Ninja" -DCMAKE_BUILD_TYPE=Release
 #          ninja -C Release (optional -V  and -jxx ->xx numnber of cores)
 #############################################################################################################################
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.20)
 
 set(CMAKE_TOOLCHAIN_FILE ../config/STM32/Toolchain-arm-gcc.cmake)
 
 set(CUSTOM_TARGETS_FILE_DIR ./custom_targets.cmake)
 
-# Allow assembler
-enable_language(ASM)
+project(STM32G070RB_MODBUS_MASTER C ASM)
 
-project(STM32G070RB_MODBUS_MASTER_HW_TEST)
+# Modbus configuration
+set(MODBUS_MCU STM32G070)
+set(MODBUS_REQUIRED_ROLE MASTER)
+set(MODBUS_MASTER_DRIVER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/modbus_master" CACHE PATH "Modbus master driver")
 
 set(INCLUDE_DIRS
-Core
-Core/Inc/
-Core/Startup
+    Core/Inc
+    Core/Startup
+    Drivers/CMSIS/Device
+    Drivers/CMSIS/Include
 
-Drivers
-Drivers/CMSIS
-Drivers/CMSIS/Device
-Drivers/CMSIS/Include
-Drivers/CMSIS/STM32G0_Drivers
-Drivers/STM32G0_Drivers/core_init
+    ../src
 
-../../src
-../../src/common
-../../src/master_internall
-
-../lib
-
-.
+    .
 )
 
 set(C_SRCS
@@ -54,23 +46,9 @@ set(C_SRCS
     Core/Src/syscalls.c
     Core/Src/sysmem.c
     Core/Src/modbus_master_data_interface.c
-    Drivers/STM32G0_Drivers/core_init/core_init.c
-    Drivers/STM32G0_Drivers/modbus_driver_interface.c
+    Core/Src/core_init.c
 
-    ../../src/master_internall/modbus_master_PDU.c
-    ../../src/master_internall/modbus_master_RTU.c
-    ../../src/master_internall/modbus_queue.c
-    ../../src/master_internall/modbus_master_PDU.c
-    ../../src/common/modbus_RTU.c
-    ../../src/common/modbus_crc.c
-    ../../src/common/buf_rw.c
-    ../../src/common/modbus_PDU_common.c
-
-    ../../src/modbus_master.c
-
-
-
-	
+    ../src/main_app_master.c
 )
 
 set(ASM_SRCS
@@ -81,23 +59,15 @@ set(GLOBAL_DEFINES
     -DSTM32G070xx
 )
 
-set(LINKED_LIBS
-
-)
-
-link_directories(
-
-)
-
 include(${CUSTOM_TARGETS_FILE_DIR})
 
 include_directories(${INCLUDE_DIRS})
 add_definitions(${GLOBAL_DEFINES})
 
 set(MCPU "-mcpu=cortex-m0plus")
-include(    ../config/STM32/compiler_flags.cmake)
+include(../config/STM32/compiler_flags.cmake)
 
 # generate elf file
 add_arm_executable(${CMAKE_PROJECT_NAME} ${C_SRCS} ${ASM_SRCS})
-
-arm_link_libraries(${CMAKE_PROJECT_NAME} ${LINKED_LIBS})
+add_subdirectory(../../lib/modbus modbus)
+target_link_libraries(${CMAKE_PROJECT_NAME}.elf PRIVATE modbus_lib)

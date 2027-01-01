@@ -1,0 +1,27 @@
+#include "unity/fixture/unity_fixture.h"
+
+TEST_GROUP_RUNNER(Modbus_RTU_regression_test)
+{
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenDefaultPortThenBaudDependsOnlyOnNonzeroRate);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenUnarmedCallbacksWhenDriversInitThenAllSubscriptionsAreReady);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenMasterTxFailureWhenRetriesExhaustedThenNextRequestSucceeds);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenSlaveTxFailureThenOnlyNextSuccessfulResponseRaisesEvent);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenShortOrLongWriteWhenCRCIsCorrectThenSlaveDoesNotWriteOrRespond);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenSynchronousSlaveWhenMultipleWritesReceivedThenBothWritesSucceed);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenInvalidReinitWhenTransferContinuesThenBothDriversRemainActive);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenInvalidReadResponseThenNoDataIsPublished);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenCorrectExceptionWhenMasterReceivesResponseThenExceptionIsReported);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenShortWriteEchoWhenRepeatedWithCorrectEchoThenNextReadSucceeds);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenIncorrectWriteEchoThenMasterReportsRequestAddressAndQuantity);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenExhaustedRetriesWhenNextResponseIsValidThenNoExtraRetryIsNeeded);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenSynchronousMasterWhenResponseTakesMoreThan20msThenReadSucceeds);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenSingleWritesWhenTimeoutOccursThenReportedQuantityIsOne);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenInvalidRequestsThenAllQueueItemsRemainAvailable);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenFullBufferWhenExtraByteReceivedThenLengthAndDataArePreserved);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenMaximumReadWhenSlaveRespondsThenAll255BytesAreValid);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenMaximumWriteWhenSlaveReceives255BytesThenLastRegisterIsWritten);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenOutOfRangeAddressWhenReadingTwoRegistersThenSlaveReportsAddressError);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenForeignResponseWhenValidResponseFollowsThenMasterWaitsForNewFrameEnd);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenByteAfterFirstGapWhenNextRequestIsValidThenSlaveRecovers);
+    RUN_TEST_CASE(Modbus_RTU_regression_test, GivenUnsupportedFunctionThenSlaveReportsIllegalFunction);
+}

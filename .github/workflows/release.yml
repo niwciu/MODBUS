@@ -1,0 +1,32 @@
+name: Release dry run
+on: [workflow_dispatch]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Package library
+        run: |
+          git archive --prefix=MODBUS/ -o MODBUS.tar.gz HEAD lib/modbus LICENSE
+          tar -tzf MODBUS.tar.gz
+          sha256sum MODBUS.tar.gz > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: source
+          path: |
+            MODBUS.tar.gz
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7

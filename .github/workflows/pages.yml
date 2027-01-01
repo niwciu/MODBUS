@@ -1,0 +1,13 @@
+name: Pages dry run
+on: [workflow_dispatch]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    uses: ./.github/workflows/docs.yml

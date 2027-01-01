@@ -33,7 +33,7 @@ TEST_TEAR_DOWN(Master_PDU_req)
 
 TEST(Master_PDU_req, ReadSingleHoldingRegisterRequestWithNullPtrModbusMasgPassed)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0001;
     // static modbus_data_qty_t len = 1;
     req.adr = 0x0001;
@@ -43,7 +43,7 @@ TEST(Master_PDU_req, ReadSingleHoldingRegisterRequestWithNullPtrModbusMasgPassed
 
 TEST(Master_PDU_req, ReadSingleHoldingRegisterRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0030;
     // static modbus_data_qty_t len = 1;
     req.adr = 0x0030;
@@ -60,7 +60,7 @@ TEST(Master_PDU_req, ReadSingleHoldingRegisterRequest)
 
 TEST(Master_PDU_req, ReadMaxQtyHoldingRegisterRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0030;
     // static modbus_data_qty_t len = MODBUS_MAX_READ_REG_QTY;
     req.adr = 0x0030;
@@ -73,7 +73,7 @@ TEST(Master_PDU_req, ReadMaxQtyHoldingRegisterRequest)
 
 TEST(Master_PDU_req, ReadHoldingRegisterMaxQtyPlus1Request)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0030;
     // static modbus_data_qty_t len = MODBUS_MAX_READ_REG_QTY + 1;
     req.adr = 0x0030;
@@ -85,7 +85,7 @@ TEST(Master_PDU_req, ReadHoldingRegisterMaxQtyPlus1Request)
 
 TEST(Master_PDU_req, Read0QtyHoldingRegisterRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0030;
     // static modbus_data_qty_t len = 0;
     req.adr = 0x0030;
@@ -97,7 +97,7 @@ TEST(Master_PDU_req, Read0QtyHoldingRegisterRequest)
 
 TEST(Master_PDU_req, ReadSingleInputRegisterRequestWithNullPtrModbusMasgPassed)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0001;
     // static modbus_data_qty_t len = 1;
     req.adr = 0x0001;
@@ -107,7 +107,7 @@ TEST(Master_PDU_req, ReadSingleInputRegisterRequestWithNullPtrModbusMasgPassed)
 
 TEST(Master_PDU_req, ReadSingleInputRegisterRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0005;
     // static modbus_data_qty_t len = 1;
     req.adr = 0x0005;
@@ -123,7 +123,7 @@ TEST(Master_PDU_req, ReadSingleInputRegisterRequest)
 
 TEST(Master_PDU_req, ReadMaxQtyInputRegisterRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0005;
     // static modbus_data_qty_t len = MODBUS_MAX_READ_REG_QTY;
     req.adr = 0x0005;
@@ -136,7 +136,7 @@ TEST(Master_PDU_req, ReadMaxQtyInputRegisterRequest)
 
 TEST(Master_PDU_req, ReadInputRegisterMaxQtyPlus1Request)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0005;
     // static modbus_data_qty_t len = MODBUS_MAX_READ_REG_QTY + 1;
     req.adr = 0x0005;
@@ -148,7 +148,7 @@ TEST(Master_PDU_req, ReadInputRegisterMaxQtyPlus1Request)
 
 TEST(Master_PDU_req, ReadZeroInputRegisterRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0005;
     // static modbus_data_qty_t len = 0;
     req.adr = 0x0005;
@@ -160,7 +160,7 @@ TEST(Master_PDU_req, ReadZeroInputRegisterRequest)
 
 TEST(Master_PDU_req, ReadDiscreteInputsRequestWithNullPtrModbusMasgPassed)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0001;
     // static modbus_data_qty_t len = 1;
     req.adr = 0x0001;
@@ -170,7 +170,7 @@ TEST(Master_PDU_req, ReadDiscreteInputsRequestWithNullPtrModbusMasgPassed)
 
 TEST(Master_PDU_req, ReadDiscreteInputsRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0003;
     // static modbus_data_qty_t input_qty = 5;
     req.adr = 0x0003;
@@ -186,7 +186,7 @@ TEST(Master_PDU_req, ReadDiscreteInputsRequest)
 
 TEST(Master_PDU_req, ReadMaxQtyDiscreteInputsRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0003;
     // static modbus_data_qty_t input_qty = MODBUS_MAX_READ_DISCRETE_INPUTS_QTY;
     req.adr = 0x0003;
@@ -202,7 +202,7 @@ TEST(Master_PDU_req, ReadMaxQtyDiscreteInputsRequest)
 
 TEST(Master_PDU_req, ReadMaxQtPlus1DiscreteInputsRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0003;
     // static modbus_data_qty_t input_qty = MODBUS_MAX_READ_DISCRETE_INPUTS_QTY + 1;
     req.adr = 0x0003;
@@ -214,7 +214,7 @@ TEST(Master_PDU_req, ReadMaxQtPlus1DiscreteInputsRequest)
 
 TEST(Master_PDU_req, ReadZeroDiscreteInputsRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0003;
     // static modbus_data_qty_t input_qty = 0;
     req.adr = 0x0003;
@@ -226,7 +226,7 @@ TEST(Master_PDU_req, ReadZeroDiscreteInputsRequest)
 
 TEST(Master_PDU_req, ReadCoilsRequestWithNullPtrModbusMasgPassed)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0001;
     // static modbus_data_qty_t len = 1;
     req.adr = 0x0001;
@@ -236,7 +236,7 @@ TEST(Master_PDU_req, ReadCoilsRequestWithNullPtrModbusMasgPassed)
 
 TEST(Master_PDU_req, ReadCoilsRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0003;
     // static modbus_data_qty_t input_qty = 5;
     req.adr = 0x0003;
@@ -253,7 +253,7 @@ TEST(Master_PDU_req, ReadCoilsRequest)
 
 TEST(Master_PDU_req, ReadCoilsMaxQtyRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0003;
     // static modbus_data_qty_t input_qty = MODBUS_MAX_READ_COILS_QTY;
     req.adr = 0x0003;
@@ -265,7 +265,7 @@ TEST(Master_PDU_req, ReadCoilsMaxQtyRequest)
 
 TEST(Master_PDU_req, ReadCoilsMaxQtyPlus1Request)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0003;
     // static modbus_data_qty_t input_qty = MODBUS_MAX_READ_COILS_QTY + 1;
     req.adr = 0x0003;
@@ -278,7 +278,7 @@ TEST(Master_PDU_req, ReadCoilsMaxQtyPlus1Request)
 
 TEST(Master_PDU_req, ReadZeroCoilsRequest)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0003;
     // static modbus_data_qty_t input_qty = 0;
     req.adr = 0x0003;
@@ -290,7 +290,7 @@ TEST(Master_PDU_req, ReadZeroCoilsRequest)
 
 TEST(Master_PDU_req, WriteSingleRegisterRequestWithNullPtrModbusMasgPassed)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0003;
     // static modbus_reg_t reg = 0;
     // RTU_msg->rw_data_ptr = &reg;
@@ -303,7 +303,7 @@ TEST(Master_PDU_req, WriteSingleRegisterRequestWithNullPtrModbusMasgPassed)
 
 TEST(Master_PDU_req, WriteSingleRegister)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     static modbus_adr_t adr = 0x0009;
     modbus_reg_t reg_value = 0x0012;
     modbus_ret_t status;
@@ -321,7 +321,7 @@ TEST(Master_PDU_req, WriteSingleRegister)
 
 TEST(Master_PDU_req, WriteSingleCoilRequestWithNullPtrModbusMasgPassed)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0003;
     req.adr = 0x0003;
     modbus_ret_t status = modbus_master_write_single_coil_req(null_ptr_msg, &req);
@@ -331,7 +331,7 @@ TEST(Master_PDU_req, WriteSingleCoilRequestWithNullPtrModbusMasgPassed)
 
 TEST(Master_PDU_req, WriteSingleCoilOn)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0009;
     modbus_ret_t status;
     modbus_coil_disin_t coil_2_write = !!COIL_ON;
@@ -349,7 +349,7 @@ TEST(Master_PDU_req, WriteSingleCoilOn)
 
 TEST(Master_PDU_req, WriteMultipleRegistersRequestWithNullPtrModbusMasgPassed)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0001;
     // static modbus_data_qty_t len = 1;
     req.adr = 0x0001;
@@ -359,7 +359,7 @@ TEST(Master_PDU_req, WriteMultipleRegistersRequestWithNullPtrModbusMasgPassed)
 
 TEST(Master_PDU_req, WriteMultipleRegisters)
 {
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     // static modbus_adr_t adr = 0x0008;
     // static modbus_data_qty_t reg_qty = 5;
     modbus_reg_t reg_values[5] = {0x5A5A, 0xA5A5, 0x5A5A, 0xA5A5, 0x5A5A};
@@ -385,7 +385,7 @@ TEST(Master_PDU_req, WriteMaxQtyMultipleRegisters)
 {
     static modbus_adr_t adr = 0x0080;
     static modbus_data_qty_t reg_qty = MODBUS_MAX_WRITE_REG_QTY;
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     modbus_reg_t reg_2_write[MODBUS_MAX_WRITE_REG_QTY] = {0};
     modbus_ret_t status;
     req.adr = adr;
@@ -401,7 +401,7 @@ TEST(Master_PDU_req, WriteMultipleRegistersMaxQtyPlus1)
 {
     // static modbus_adr_t adr = 0x0080;
     // static modbus_data_qty_t reg_qty = MODBUS_MAX_READ_REG_QTY + 1;
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     modbus_reg_t reg_2_write[MODBUS_MAX_WRITE_REG_QTY + 1] = {0};
     modbus_ret_t status;
     req.adr = 0x0080;
@@ -417,7 +417,7 @@ TEST(Master_PDU_req, WriteZeroMultipleRegisters)
 {
     // static modbus_adr_t adr = 0x0080;
     // static modbus_data_qty_t reg_qty = 0;
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     modbus_ret_t status;
     req.adr = 0x0080;
     req.obj_qty = 0;
@@ -431,7 +431,7 @@ TEST(Master_PDU_req, Write5MultipleCoilsRequestWithNullPtrModbusMasgPassed)
 {
     // static modbus_adr_t adr = 0x0001;
     // static modbus_data_qty_t len = 1;
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     req.adr = 0x0001;
     req.obj_qty = 1;
     TEST_ASSERT_EQUAL(RET_NULL_PTR_ERROR, modbus_master_write_multiple_coils_req(null_ptr_msg, &req));
@@ -486,7 +486,7 @@ TEST(Master_PDU_req, Write16MultipleCoils)
 
 TEST(Master_PDU_req, WriteMaxQtyMultipleCoils)
 {
-    static req_input_param_struct_t req;
+    req_input_param_struct_t req = {0};
     modbus_byte_count_t expected_byte_cnt = 246;
     modbus_ret_t status;
     modbus_coil_disin_t coils_2_write[MODBUS_MAX_WRITE_COILS_QTY] = {!!COIL_ON};
@@ -507,7 +507,7 @@ TEST(Master_PDU_req, WriteMultipleCoilsMaxQtyPlus1)
 {
     static modbus_adr_t adr = 0x0000;
     static modbus_data_qty_t coils_qty = MODBUS_MAX_READ_COILS_QTY + 1;
-    static req_input_param_struct_t req;
+    req_input_param_struct_t req = {0};
     modbus_ret_t status;
     modbus_coil_disin_t coils_2_write[MODBUS_MAX_WRITE_COILS_QTY + 1] = {!!COIL_ON};
     req.adr = adr;
@@ -522,7 +522,7 @@ TEST(Master_PDU_req, WriteZeroMultipleCoils)
 {
     // static modbus_adr_t adr = 0x0000;
     // static modbus_data_qty_t coils_qty = 0;
-    static req_input_param_struct_t req = {0};
+    req_input_param_struct_t req = {0};
     modbus_ret_t status;
 
     status = modbus_master_write_multiple_coils_req(RTU_msg, &req);

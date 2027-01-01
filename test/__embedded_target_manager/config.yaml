@@ -1,0 +1,19 @@
+build:
+  system: make    # make | ninja
+  jobs: 12         # opcjonalne, tylko dla make
+
+
+module_paths:
+  - ../../test
+exclude_modules:
+  - unity
+  - template
+common_targets:
+  - format
+  - all
+  - run
+  - cppcheck
+  - ccm
+  - ccc
+  - ccmr
+  - ccr

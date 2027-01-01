@@ -29,7 +29,7 @@
 #endif
 
 modbus_coil_disin_t readed_coil = 0;
-modbus_coil_disin_t prev_coil_val= 0;
+modbus_coil_disin_t prev_coil_val = 0;
 modbus_data_qty_t coil_qty = 1;
 
 modbus_reg_t readed_hreg = 0;
@@ -38,14 +38,17 @@ modbus_data_qty_t reg_qty = 1;
 
 uint16_t request_interval = UPDATE_INTERVAL_MS;
 
-uint16_t update_timer = UPDATE_INTERVAL_MS;
+volatile uint16_t update_timer = UPDATE_INTERVAL_MS;
 
 static void update_modbus_data(void);
 
 int main(void)
 {
     core_init();
-    modbus_master_init(RTU, 115200, ODD);
+    if (MODBUS_INIT_OK != modbus_master_init(RTU, 115200, NONE))
+    {
+        return 1;
+    }
     // __enable_irq();
 
     /* Loop forever */
@@ -55,7 +58,6 @@ int main(void)
         update_modbus_master_manager();
 
         update_modbus_data();
-
     }
 }
 
