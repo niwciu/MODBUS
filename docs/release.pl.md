@@ -1,6 +1,6 @@
 # CI i procedura wydania
 
-**Publikacja jest zablokowana.** Cztery workflowy mają dostęp do repozytorium tylko do odczytu. Ręczne uruchomienie tworzy jedynie tymczasowe artefakty Actions. Żaden workflow nie tworzy tagów ani wydań i nie wdraża Pages.
+**Gotowość wydania wymaga zweryfikowanej publicznej dokumentacji EN i PL.** Cztery dotychczasowe kontrole i próby pozostają tylko do odczytu. Wyłącznie ręczne zadanie wdrożenia Pages może opublikować stronę. Żaden workflow nie tworzy tagu ani GitHub Release.
 
 | Workflow | Uruchomienie | Kontrole i artefakty |
 |---|---|---|
@@ -15,11 +15,11 @@ Archiwum na licencji MIT zawiera rdzeń biblioteki i pliki CMake. Sterowniki, sz
 
 1. W Actions wybierz gałąź i potwierdź SHA commitu w obu automatycznych przebiegach. Sprawdź każde zadanie i pobierz raporty w ciągu siedmiu dni. Kontrola firmware buduje też projekty stanowiskowe. Fizyczne HIL jest opcjonalne.
 2. Gdy workflow znajdzie się na gałęzi domyślnej, wybierz **Run workflow** i wskaż gałąź. Sprawdź stronę w podkatalogu projektu. Pobierz i rozpakuj artefakt źródłowy, a następnie wykonaj `sha256sum -c SHA256SUMS`.
-3. Przed przyszłą publikacją uzyskaj zgodę opiekuna na osobną zmianę workflowów, chronione środowiska i sprawdzony commit. Przejrzyj [migrację](migration.md) i uzupełnij [historię zmian](changelog.md). W vMAJOR.MINOR.PATCH kolejne liczby odpowiadają zmianom niezgodnym, zgodnym rozszerzeniom i poprawkom.
 
-## Plan ręcznej publikacji (wyłączony)
+## Wymagana kolejność publikacji
 
-1. Wyjaśnij otwarte kwestie z `THIRD_PARTY.md`, zatwierdź wersję, uzupełnij historię zmian i Doxygen oraz sprawdź PR wydania. Po osobno zatwierdzonym scaleniu zapisz pełny SHA main. Wymagaj zielonych przebiegów CI Pipeline i Documentation po push dla tego SHA.
-2. Uruchom obie próby na main. Przerwij, jeśli SHA któregokolwiek przebiegu jest inny. Sprawdź sumę archiwum oraz stronę pod `/MODBUS/`. Przed każdą publikacją ponownie sprawdź main. Nie zastępuj istniejącego tagu.
-3. **Release** — dopiero po wyraźnej zgodzie opiekun tworzy podpisany tag na zapisanym SHA i wysyła tylko ten tag. Sprawdź, czy zdalny tag wskazuje właściwy commit. W GitHub Releases wybierz istniejący tag, załącz sprawdzone archiwum i SHA256SUMS, dodaj opis migracji i zapisz szkic. Przed ręczną publikacją sprawdź szkic i załączniki. Workflow nie potrzebuje prawa zapisu.
-4. **Pages** — po akceptacji dodaj osobno sprawdzony workflow uruchamiany wyłącznie ręcznie. Wymagaj main i zgodnego pełnego SHA na wejściu, chronionego środowiska github-pages ograniczonego do main z obowiązkową akceptacją oraz ponownej kontroli main po akceptacji. Buduj i sprawdzaj stronę tylko do odczytu, spakuj przez actions/upload-pages-artifact i użyj actions/deploy-pages w osobnym zadaniu. Przypnij akcje do zweryfikowanych SHA. Tylko zadanie wdrożenia wymaga pages: write i id-token: write. Pozostaw obie próby bez zmian.
+1. W PR wydania sprawdź wersję, historię zmian, migrację, licencje i numer Doxygen. **Jednorazowy wyjątek dla v0.1.0** — wydanie już istnieje. Ręczny workflow sprawdza zwykły tag i publikację oraz buduje oryginalny commit z historycznym opisem kandydata. Nie przesuwaj tagu.
+2. W PR wydania ustaw `VERSION` w deploy-pages.yml i zaktualizuj obie strony startowe, historie zmian oraz Doxygen. Dla wersji po v0.1.0 workflow używa sprawdzonego SHA main bez wymagania tagu ani opublikowanego wydania.
+3. Po scaleniu zapisz pełny SHA main. Wymagaj sukcesu CI Pipeline, Documentation oraz obu prób dla tego SHA. Sprawdź sumę paczki. Środowisko github-pages musi wymagać akceptacji recenzenta i dopuszczać wyłącznie gałąź main przez jedną regułę niestandardową. Zapis Pages i OIDC jest potrzebny tylko w zadaniu deploy.
+4. Uruchom deploy-pages.yml z main z zapisanym SHA. Sprawdź źródło i zatwierdź wdrożenie. Wymagaj sukcesu **verify-live**, który porównuje wszystkie publiczne strony i baner z wynikiem budowania. Otwórz /MODBUS/ oraz /MODBUS/pl/ i sprawdź wersję oraz przełącznik języka. Zapisz link do przebiegu i SHA na liście kontrolnej wydania. Brak, pominięcie lub błąd kontroli blokuje gotowość. Po zmianie main powtórz kontrole.
+5. Dopiero po akceptacji oznacz sprawdzony commit tagiem i zweryfikuj zdalny tag. Dołącz archiwum i SHA256SUMS do szkicu, sprawdź opis i opublikuj ręcznie. Osoba z prawem zapisu w repozytorium może ominąć tę procedurę w interfejsie GitHub.
