@@ -4,10 +4,11 @@
 
 **MODBUS** is a portable C library for embedded systems. Use Modbus RTU to read a sensor, expose registers to a controller or connect two RS-485 buses on one MCU.
 
-[![License MIT](docs/assets/license.svg)](LICENSE)
-[![Language C](docs/assets/language.svg)](lib/modbus/)
-[![Unreleased](docs/assets/release.svg)](docs/changelog.md)
-[![CI Pipeline](https://github.com/niwciu/MODBUS/actions/workflows/CI_pipeline.yml/badge.svg?branch=develop)](https://github.com/niwciu/MODBUS/actions/workflows/CI_pipeline.yml?query=branch%3Adevelop)
+![GitHub License](https://img.shields.io/github/license/niwciu/MODBUS)
+![GitHub top language](https://img.shields.io/github/languages/top/niwciu/MODBUS)
+![GitHub Release](https://img.shields.io/github/v/release/niwciu/MODBUS)
+![GitHub branch check runs](https://img.shields.io/github/check-runs/niwciu/MODBUS/develop)
+![CI Pipeline](https://github.com/niwciu/MODBUS/actions/workflows/CI_pipeline.yml/badge.svg?branch=develop)
 
 The driver refactor is on **`develop`**. No release has been published. Physical hardware-in-the-loop testing is pending.
 
