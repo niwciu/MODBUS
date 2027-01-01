@@ -10,7 +10,7 @@
 ![GitHub branch check runs](https://img.shields.io/github/check-runs/niwciu/MODBUS/develop)
 ![CI Pipeline](https://github.com/niwciu/MODBUS/actions/workflows/CI_pipeline.yml/badge.svg?branch=develop)
 
-For a tagged version, check [GitHub Releases](https://github.com/niwciu/MODBUS/releases). Physical hardware-in-the-loop testing is pending.
+This snapshot was prepared for **v0.1.0**. For published versions, check [GitHub Releases](https://github.com/niwciu/MODBUS/releases). Physical hardware-in-the-loop testing is pending.
 
 ## 🚀 Features
 
