@@ -3,11 +3,13 @@
 #include <stdint.h>
 
 extern volatile uint8_t UCSR0A, UCSR0B, UCSR0C, UBRR0H, UBRR0L, UDR0;
-extern volatile uint8_t DDRD, PORTD, TCCR1A, TCCR1B, TIMSK1;
+extern volatile uint8_t DDRD, PORTD, TCCR1A, TCCR1B, TIMSK1, TIFR1;
 extern volatile uint16_t OCR1A, TCNT1;
 
 enum
 {
+    RXC0 = 7,
+    OCF1A = 1,
     U2X0 = 1,
     UPE0 = 2,
     DOR0 = 3,

@@ -34,6 +34,8 @@ At 3.5T the STM32 master stops RX interrupts for the addressed frame. Its data, 
 
 On both STM32 roles, BUSY, RXNE or a pending FE, NE, PE or ORE at the 3.5T timer interrupt makes the boundary ambiguous. The driver rejects the frame and waits for fresh silence. Keep interrupt latency short. A delayed handler can reject a valid frame if the next character has already started. Traffic after the master has closed the frame cannot change the result.
 
+On ATmega328P the master also uses `master_bind_rx_buffer()`. Binding records the buffer and expected ID with RX interrupts off. Starting TX disables and flushes the receiver. USART TX complete opens RX. At 3.5T Timer1 freezes an addressed response and reports FE, DOR or UPE before completion. A foreign frame and its errors are discarded without restarting the deadline. Pending RXC0 invalidates the interrupted frame and the receive ISR restarts both intervals separately (1.5T and 2T). AVR has no BUSY flag for a character still shifting in. Verify that boundary and ISR latency on hardware.
+
 ## TX and errors
 
 On G474 enable both DMA1 and DMAMUX1 clocks in RCC. After DMA TC wait for USART TC. Release software DE before the success callback. The USART controls hardware DE. TEIF takes priority over TCIF and aborts the attempt without confirming delivery. The master applies the frame error retry limit. The slave resumes reception without a response sent event.

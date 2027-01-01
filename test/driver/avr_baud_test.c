@@ -6,7 +6,7 @@
 #include "modbus_avr_baud.h"
 
 volatile uint8_t UCSR0A, UCSR0B, UCSR0C, UBRR0H, UBRR0L, UDR0;
-volatile uint8_t DDRD, PORTD, TCCR1A, TCCR1B, TIMSK1;
+volatile uint8_t DDRD, PORTD, TCCR1A, TCCR1B, TIMSK1, TIFR1;
 volatile uint16_t OCR1A, TCNT1;
 
 int main(void)

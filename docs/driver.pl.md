@@ -29,6 +29,8 @@ Po 3,5T master STM32 wyłącza przerwania odbioru dla adresowanej ramki. Dane, d
 
 W obu rolach STM32 aktywny BUSY, RXNE lub oczekujący błąd FE, NE, PE albo ORE w chwili obsługi przerwania timera 3.5T oznacza niejednoznaczną granicę ramki. Sterownik odrzuca ramkę i ponownie czeka na ciszę. Ogranicz opóźnienia przerwań. Jeśli zaczął się już kolejny znak, opóźniona obsługa może odrzucić poprawną ramkę. Ruch po zamknięciu ramki przez mastera nie zmienia wyniku.
 
+Na ATmega328P master również korzysta z `master_bind_rx_buffer()`. Sterownik zapamiętuje bufor i oczekiwany adres przy wyłączonym przerwaniu RX. Start TX wyłącza i opróżnia odbiornik. Po zakończeniu transmisji USART otwiera RX. Po 3,5T Timer1 zamyka adresowaną odpowiedź i zgłasza FE, DOR lub UPE przed sygnałem zakończenia. Obcą ramkę i jej błędy odrzuca bez odnawiania timeoutu. Oczekujący RXC0 unieważnia przerwaną ramkę, a przerwanie odbioru uruchamia od nowa dwa osobne odcinki (1,5T i 2T). AVR nie ma flagi BUSY dla odbieranego właśnie znaku. Sprawdź tę granicę i opóźnienie przerwań na sprzęcie.
+
 ## TX i błędy
 
 Na G474 włącz w RCC zegary DMA1 i DMAMUX1. Po DMA TC zaczekaj na USART TC. Dla SW zwolnij DE przed callbackiem sukcesu. Dla HW linią steruje USART. TEIF ma pierwszeństwo przed TCIF i kończy próbę bez potwierdzenia wysłania. Master stosuje limit powtórzeń błędu ramki, a slave wraca do odbioru bez zdarzenia wysłania odpowiedzi.

@@ -46,6 +46,8 @@ static driver_subscr_cb_t master_frame_error_cb = NULL;
 static volatile driver_timer_status_t FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 
 static modbus_req_resp_t *volatile rx_msg = NULL;
+static volatile modbus_device_ID_t expected_slave_ID;
+static volatile bool response_error;
 static volatile tx_buf_t tx_buf;
 
 static uint16_t ticks_1_5T;
@@ -90,12 +92,25 @@ static void master_usart_init(baud_t baud, parity_t parity)
     FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
 }
 
+bool master_bind_rx_buffer(modbus_req_resp_t *recv_buf, modbus_device_ID_t slave_ID)
+{
+    master_disable_usart_rx_interrupt();
+    expected_slave_ID = slave_ID;
+    rx_msg = recv_buf;
+    return true;
+}
+
 static void master_usart_send(volatile const modbus_buf_t *tx_msg, modbus_buf_size_t msg_len)
 {
     if ((tx_msg != NULL) && (msg_len > 0))
     {
         // Disabling RX also flushes the receive buffer before the first echo.
         UCSR0B &= ~((1 << RXEN0) | (1 << RXCIE0));
+        if (NULL != rx_msg)
+        {
+            rx_msg->len = 0;
+        }
+        response_error = false;
         MODBUS_MASTER_USART_DE_PORT |= (1 << MODBUS_MASTER_USART_DE_PIN);
         tx_buf.cur_byte_ptr = tx_msg;
         tx_buf.last_byte_ptr = tx_msg + (msg_len - 1);
@@ -117,6 +132,8 @@ static void master_enable_usart_rx_interrupt(modbus_req_resp_t *recv_buf)
 static void master_disable_usart_rx_interrupt(void)
 {
     UCSR0B &= ~(1 << RXCIE0);
+    TCCR1B &= ~MODBUS_MASTER_TIMER_STOP_MASK;
+    TIFR1 = (1 << OCF1A);
     rx_msg = NULL;
 }
 
@@ -146,21 +163,15 @@ ISR(USART_RX_vect)
     uint8_t status = UCSR0A;
     uint8_t data = UDR0; // must read to clear RXC0; also clears FE0/DOR0/UPE0
 
-    if (status & ((1 << FE0) | (1 << UPE0) | (1 << DOR0)))
+    if (!modbus_RTU_store_byte(rx_msg, data) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG) || (status & ((1 << FE0) | (1 << UPE0) | (1 << DOR0))))
     {
-        if (master_frame_error_cb != NULL)
-            master_frame_error_cb();
-    }
-    else
-    {
-        if ((!modbus_RTU_store_byte(rx_msg, data) || (FRAME_RECEIVED == FRAME_DETECTION_FLAG)) && (NULL != master_frame_error_cb))
-        {
-            master_frame_error_cb();
-        }
+        response_error = true;
     }
 
+    TCCR1B &= ~MODBUS_MASTER_TIMER_STOP_MASK;
     TCNT1 = 0;
     OCR1A = ticks_1_5T;
+    TIFR1 = (1 << OCF1A);
     FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
     TCCR1B |= MODBUS_MASTER_TIMER_START_MASK;
 }
@@ -197,19 +208,46 @@ ISR(USART_TX_vect)
 // ======= TIMER1 COMPARE MATCH A (1.5T / 3.5T) =======
 ISR(TIMER1_COMPA_vect)
 {
+    if (NULL == rx_msg)
+    {
+        return;
+    }
+    // A pending byte will restart both intervals in USART_RX_vect.
+    if (UCSR0A & (1 << RXC0))
+    {
+        response_error = true;
+        TCCR1B &= ~MODBUS_MASTER_TIMER_STOP_MASK;
+        return;
+    }
+    bool addressed = (0 != rx_msg->len) && (expected_slave_ID == rx_msg->data[0]);
     if (WAITING_FOR_FRAME == FRAME_DETECTION_FLAG)
     {
         FRAME_DETECTION_FLAG = FRAME_RECEIVED;
         OCR1A = ticks_2T;
-        if (master_t_1_5_char_break_cb != NULL)
+        if (addressed && (NULL != master_t_1_5_char_break_cb))
+        {
             master_t_1_5_char_break_cb();
+        }
     }
     else
     {
-        TCCR1B &= ~(MODBUS_MASTER_TIMER_STOP_MASK);
+        TCCR1B &= ~MODBUS_MASTER_TIMER_STOP_MASK;
         FRAME_DETECTION_FLAG = WAITING_FOR_FRAME;
-        if (master_t_3_5_char_break_cb != NULL)
+        if (!addressed)
+        {
+            rx_msg->len = 0;
+            response_error = false;
+            return;
+        }
+        master_disable_usart_rx_interrupt();
+        if (response_error && (NULL != master_frame_error_cb))
+        {
+            master_frame_error_cb();
+        }
+        if (NULL != master_t_3_5_char_break_cb)
+        {
             master_t_3_5_char_break_cb();
+        }
     }
 }
 
