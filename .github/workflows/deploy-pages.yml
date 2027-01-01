@@ -1,0 +1,72 @@
+name: Publish v0.1.0 documentation
+on:
+  workflow_dispatch:
+    inputs:
+      main_sha:
+        description: Reviewed full main commit SHA
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-pages
+  cancel-in-progress: false
+
+env:
+  RELEASE_SHA: 4a68701222d05509466bd90a4399c07a997ea29d
+
+jobs:
+  build:
+    if: github.repository == 'niwciu/MODBUS' && github.ref == 'refs/heads/main' && inputs.main_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Verify protected environment and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_SHA: ${{ inputs.main_sha }}
+        run: |
+          test "$REVIEWED_SHA" = "$GITHUB_SHA"
+          api="repos/$GITHUB_REPOSITORY"
+          target="$api/environments/github-pages"
+          gh api "$target" | jq -e '.deployment_branch_policy.custom_branch_policies and any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
+          gh api "$target/deployment-branch-policies" | jq -e '.total_count == 1 and .branch_policies[0].name == "main" and .branch_policies[0].type == "branch"'
+          test "$(gh api "$api/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          test "$(gh api "$api/git/ref/tags/v0.1.0" --jq .object.sha)" = "$RELEASE_SHA"
+          gh api "$api/releases/tags/v0.1.0" | jq -e '.draft == false and .prerelease == false'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-docs.txt
+      - run: python snippets/check.py --integration
+      - run: mkdocs build --strict
+      - run: python snippets/check_links.py
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Recheck public refs after approval
+        run: |
+          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
+          test "$(curl -fsS "$api/branches/main" | jq -r .commit.sha)" = "$GITHUB_SHA"
+          test "$(curl -fsS "$api/git/ref/tags/v0.1.0" | jq -r .object.sha)" = "$RELEASE_SHA"
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
